@@ -47,6 +47,10 @@ let rock_mesh: Handle<Mesh> = world.load_asset::<Mesh>("meshes/rock.gltf")?;
 - To choose the import settings a new `.meta` file starts with, import through the `AssetManager` instead: `assets.import(AssetImport::<Texture>::new("textures/grid.png", MetadataPolicy::CreateIfMissing).with_initial_settings(settings))?.handle`. `MetadataPolicy::ReadIfPresent` never writes a `.meta` file.
 - The path is resolved the same way in every build: through `res` in a checkout, through the embedded asset pack in a shipping build, and through the fetched pack in a browser build. Your code doesn't change.
 
+##! The paragraph above is quite unclear - I don't understand what happens in bullet 3 and 4.
+Also, what happens when a .meta is missing? What's the correct behavior?
+What if we want to export an asset and hold a reference to it?
+
 ## How do I create an asset in code?
 
 Add it to the `AssetManager` resource:

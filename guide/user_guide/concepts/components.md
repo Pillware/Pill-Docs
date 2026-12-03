@@ -104,6 +104,9 @@ What happens when you change a component's **own struct** depends on whether it 
 | the component's fields (added, removed, changed) | the existing values **cannot be converted**; avoid this while running | every value is **converted**: kept fields keep their values, new fields start at their default |
 | the component's name or its module (it moved)    | treated as a new component                                            | treated as a new component, unless it has a pinned shared name                                 |
 
+##!
+What does avoid mean? What will happen?
+
 > **Example:** you tuned 40 enemies' `Health` while playing, then add a `shield: f32` field and save. With `persistable` on the declaration, every enemy keeps its current health, and `shield` starts at `0.0`. Without it, the new code cannot read the existing values, so restart the project after such a change.
 
 So use `persistable` unless you have a reason not to. It derives `Serialize` and `Deserialize`, and needs `Default`, as in the `Health` example above. A field that cannot be serialized can be marked `#[serde(skip)]`; it starts at its default after a conversion.
@@ -137,6 +140,8 @@ Yes. When a scene is saved, every component declared with `#[component]` is writ
 - a `String`, `Vec` or other container field is **not** written; the save reports it as skipped.
 
 So keep data that must be saved in plain fields: numbers, arrays, nested `#[derive(PillMirror)]` structs, handles and entity references.
+
+##! Can't we serialize components that store data on heap, like Vec and others? Then we simply reconstruct them by allocating?
 
 ## What if I rename a component that scenes already use?
 

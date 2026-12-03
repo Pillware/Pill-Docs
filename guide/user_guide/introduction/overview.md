@@ -88,6 +88,11 @@ See [Entities](../concepts/entities.md) and [Components](../concepts/components.
 
 A **system**: a plain function that Pill runs every update. This one is the only logic the cube example runs:
 
+##! Using such markers next time to init discussion
+Can we sugarcoat asset reading even more? User just specifies asset type + name and calls `LoadAsset<X, Name>()`
+Or batch loads them?
+`Res<Time>` Is nice but can we drop the Res specifier?
+
 ```rust
 #[system(name = "spin_cube")]
 fn spin_cube_system(

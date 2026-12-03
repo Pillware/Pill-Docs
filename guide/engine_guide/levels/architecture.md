@@ -211,7 +211,7 @@ run_frame  ──▶ 2. the clock and the input state advance
 4. **Scripts run.** Script components attached to entities run next. Their structural changes are queued too.
 5. **Commands are applied.** Every queued entity creation, destruction, component addition and removal happens now, in the order it was queued.
 6. **Post-update systems run.** Systems declared with `post_update` see the world after the commands. The commands they queue apply in the next update.
-7. **Results are reported.** A failing system is logged with its name, and repeated failures are counted instead of flooding the log. About every three seconds the player logs a `Heartbeat` line with the frame rate and entity count.
+7. **Results are reported.** A failing system is logged with its name, and repeated failures are counted. About every three seconds the player logs a `Heartbeat` line with the frame rate and entity count.
 8. **The world is drawn.** In a windowed run, the renderer reads the world (cameras, transforms, meshes, materials) and draws one image.
 
 > **Example:** the player presses space while a bullet is about to hit an enemy.
@@ -276,7 +276,7 @@ FRONTEND                                      FRONTEND
 
 **Every module is its own DLL.** The host compiles the project into one DLL and each extension into another. When you save a file, only the module you changed is rebuilt and swapped.
 
-**The engine core is shared, not copied.** The world, the asset store, the logger and the thread pool live in two shared DLLs, `pill_core` and `pill_engine_core`, loaded once. Every module uses that one copy. That is why your entities survive a reload: they were never inside the module that was replaced.
+**The engine core is shared.** The world, the asset store, the logger and the thread pool live in two shared DLLs, `pill_core` and `pill_engine_core`, loaded once. Every module uses that one copy. That is why your entities survive a reload: they were never inside the module that was replaced.
 
 > **Example:** the project runs with 200 enemies. You change the `movement` system and save.
 >
@@ -303,7 +303,7 @@ The layers stay the same in every way of running. What changes is which frontend
 | browser                     | `pill_web`        | no    | shipping mode for a web page, drawn with WebGPU                                    |
 | editor                      | `pill_editor`     | yes   | the editor's panels around the running project; development only                  |
 
-A few pieces deserve one more sentence each:
+A few important points:
 
 - **The renderer is an extension in two halves.** Its **data** half (components such as `MeshRendererComponent`, and asset types such as materials) loads in every run, so a headless run still understands your scene. Its **GPU** half loads only when there is a window to draw into.
 - **C# projects** run through a bridge: the engine stays in Rust, the project's systems are written in C#, and C# code reloads through an in-process compiler.

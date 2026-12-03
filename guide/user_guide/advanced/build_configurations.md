@@ -3,8 +3,8 @@
 ## Summary
 
 Pill builds your project in one of two modes:
-- **Development mode** is for working on the project: it rebuilds and reloads your code while the project keeps running.  
-- **Shipping mode** is for handing the project over: everything is compiled into one optimized executable that never reloads.  
+- **Development mode** is for working on the project: it rebuilds and reloads your code while the project keeps running.
+- **Shipping mode** is for handing the project over: everything is compiled into one optimized executable that never reloads.
 
 Three more settings, picked separately, decide:
 - How optimized the code is
@@ -109,6 +109,8 @@ The finished program reads its assets from the pack inside it, so you can copy t
 | default        | the executable plus your compiled C# assemblies beside it           | .NET installed        |
 | `--csharp-aot` | one native library with your code and a trimmed .NET runtime inside | nothing extra         |
 
+##! Which is faster? What are the benefits of each?
+
 ## How do I build for the browser?
 
 Run the web build script. It builds a Rust project for a page in a browser, using WebGPU.
@@ -128,7 +130,11 @@ python devops/tools/build_web.py examples/my_project         # optimized
 python devops/tools/build_web.py --dev examples/my_project   # faster to build, unoptimized
 ```
 
-The script puts the page in `examples/my_project/build/web/`. Serve that folder over HTTP and open it in the browser.
+The script puts the page in `examples/my_project/build/web/`. Serve that folder over HTTP and open it in the browser:
+
+```bash
+python -m http.server 8000 examples/my_project/build/web
+```
 
 A browser build works like shipping mode: no hot reload, and the assets come from a pack. The pack sits next to the page instead of inside the program, because the browser downloads it separately. C# projects cannot run in the browser.
 

@@ -109,6 +109,10 @@ The cost is that every module must be compiled against the same engine source an
 
 `test_engine_layout.py` checks the first rule. No test checks the second one, so a reviewer has to catch it.
 
+##! We could (should) add a test for that - quite easy to see if we pull big deps
+How do we signal that module was compiled against incompatible engine?
+we would benefit from a diagram here
+
 ## What is in `pill_engine`?
 
 `pill_engine` is the crate every project and extension uses to reach the engine. It does two jobs:

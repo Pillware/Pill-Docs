@@ -62,6 +62,10 @@ Both scripts skip whatever is already installed, so you can run them again at an
 
 ## Anything special on Linux?
 
+##!
+Not every Linux user uses Ubuntu - we might want to detect the package manager or tell the user to install the deps themselves - alternatively use a nix-flake for that
+
+
 - **The system-package step needs Debian or Ubuntu** (`apt-get`) and asks for `sudo`. Every other step installs into your home folder and needs no special rights.
 - **Open a new terminal afterwards**, so the `PATH` and `DOTNET_ROOT` lines the script added to `~/.bashrc` take effect.
 - The script takes a few flags:
@@ -72,7 +76,7 @@ Both scripts skip whatever is already installed, so you can run them again at an
 | `--vscode-debugging`    | includes the VS Code debugging setup without asking             |
 | `--no-vscode-debugging` | skips it without asking                                         |
 
-Pill is developed and tested on Windows. Linux works, but gets less testing.
+Pill is developed and tested on Windows, Linux and MacOS with native and WASM builds. Other platforms are not yet supported, but feel free to test if it will compile and work!
 
 ## How do I check that it works?
 
@@ -93,6 +97,8 @@ cd modules
 export PROJECT_PATH="../devops/tests/projects/scene"
 cargo run --package pill_standalone --features rendering
 ```
+
+##! Also, I think that we need to prepend PILL_ to all project paths otherwise they might clash with user's already set ones
 
 The first build compiles the whole engine and takes several minutes. Later runs only rebuild what changed. When a window opens and shows three rotating models, everything is set up.
 
