@@ -21,6 +21,8 @@
 | What if a change fails?               | It is skipped, a warning is logged, and the update carries on |
 | Does `Commands` slow anything down?   | A system that takes it always runs on its own         |
 
+##! Can't we push commands to some buffer that will be later synchronized with timestamps and allow for replaying the commands? This technically could be possible
+
 ## When do I need `Commands`?
 
 You need `Commands` when a system changes **which** entities exist or **which** components they have.
@@ -118,7 +120,7 @@ What you cannot do is read the entity before the update ends. Until then, querie
 > // `enemy` still EXISTS here: queries in this and every other system this update still visit it.
 > ```
 >
-> So never write code that relies on a command having already happened in the same update. If later code in this update needs to know about the change, keep that information yourself, for example in a local variable or a resource.
+> So never write code that relies on a command having already happened in the same update. If later code in this update needs to know about the change, store that information by hand, for example in a local variable or a resource.
 
 ## What happens if a command cannot be applied?
 

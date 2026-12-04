@@ -171,6 +171,7 @@ It looks like the project's editor module above, with two differences:
 
 An editor module asks the editor for things in its `register` function. It never changes the editor's lists directly; it queues a request, and the editor picks it up between two updates.
 
+##! What are points below !?
 | What you want                                          | How                                                                                          |
 | ------------------------------------------------------ | -------------------------------------------------------------------------------------------- |
 | React when the editor changes something                | A callback, queued in `EditorHookRequests` (see the next section)                           |

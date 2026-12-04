@@ -276,6 +276,8 @@ The first build in this profile compiles everything again, so it takes a while.
 
 ## What does not work?
 
+##! We should also allow for browser profiling - integrate it with chrome/dev API and turn on. Also, we should not be dependent on old tracy versions. The API should be bleeding edge.
+
 - **The browser.** The web build does not turn on profiling, and Tracy cannot connect to a page in a browser.
 - **A different Tracy version.** Only Tracy 0.13.x can connect.
 - **Context switches and system-wide sampling.** Pill enables them, but Windows only allows Tracy to record them when the project runs as administrator. Start your terminal as administrator if you need them. On Linux, run the project as root, or allow it with `sudo sysctl kernel.perf_event_paranoid=-1`.

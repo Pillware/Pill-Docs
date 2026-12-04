@@ -2,6 +2,10 @@
 
 ## Summary
 
+##!
+How do we prevent situations where resource layout changed and we still recompile - it should be a warning/hard error for the user nagging them in the console - we can altogether fuck up everything here.
+
+
 A resource is a single value that the whole project shares, such as the time, the input state or the project's settings. It belongs to the world rather than to an entity, systems read and write it through `Res<T>` and `ResMut<T>`, and, when it has a shared name, it keeps its value when you save code and the project hot-reloads.
 
 ## At a glance
@@ -173,6 +177,8 @@ pub fn register(world: &mut World) {
 }
 ```
 
+##! Can't shared_name be generated from a macro tbh?
+
 On a reload the old value is read by the **old** build's serializer, carried across as JSON and written back over the new struct's `Default`. A resource whose struct did not change is left alone. Persistable resources are also included when the engine takes a snapshot of the world's resources. `pills_rust`'s `DemoState` follows exactly this pattern.
 
 If a field cannot be serialized (a handle to something outside the engine, for example), mark it `#[serde(skip)]`. The rest of the resource stays persistable, and that field comes back as its default after a conversion.
@@ -244,7 +250,7 @@ Anything that points into your module's code, because that code is replaced on e
 | a trait object (`Box<dyn Trait>`) created by your module | an enum, or plain data that systems act on |
 | a thread your module starts and does not stop            | the engine's shared thread pool                |
 
-Plain data such as numbers, `String`, `Vec`, maps of plain data, entity ids and asset handles is always safe.
+Plain data such as numbers, `String`, `Vec`, maps of plain data, entity ids and asset handles are always safe.
 
 ## Which resources does the engine provide?
 

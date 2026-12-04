@@ -209,6 +209,8 @@ asset:
 
 **Load textures before the materials that use them.** A material file finds its textures (and its shader) by guid when it loads. A guid whose asset is not loaded yet resolves to nothing: the texture slot falls back to white, and the shader falls back to the renderer's built-in one, which the default pipeline does not draw. The log then says `asset reference resolves to no loaded asset; using the invalid handle`.
 
+##! Cannot we resolve them idempotently? Or is it running in a sequence?
+
 ### In code
 
 Build the material with `Material::builder` and add it to the `AssetManager`. Always name a shader: a builder that names none uses the built-in shader, which the default pipeline does not draw.

@@ -8,6 +8,9 @@ Build and run the spinning cube in two steps: set up the engine, then run the ex
 
 Clone the repository, switch to the `golden` branch, and run the setup script for your system. It installs Rust, the C/C++ build tools, the Slang shader compiler and the rest of what Pill needs.
 
+##!
+Outdated commands, on Linux we dont' need to force bash. Rather use a source script, what if user uses a different shell? we can provide most common ones, fish zsh bash
+
 ```powershell
 git clone https://github.com/Pillware/Pill.git
 cd Pill

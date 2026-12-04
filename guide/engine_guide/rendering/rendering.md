@@ -41,7 +41,7 @@ This page assumes you know the [user guide to rendering](../../user_guide/render
 
 So that the only thing the world and the renderer share is plain data.
 
-The `rendering` system lives in the GPU module, but everything it writes is a value from `pill_renderer_api`: asset keys instead of handles, a copy of each camera instead of a reference, owned strings, `BTreeMap`s. The renderer reads that value through a `&RenderFrame` for the length of one call and keeps nothing that points back into it.
+The `rendering` system lives in the GPU module, but everything it writes is a value from `pill_renderer_api`: asset keys instead of handles, a copy of each camera rather than a reference, owned strings, `BTreeMap`s. The renderer reads that value through a `&RenderFrame` for the length of one call and keeps nothing that points back into it.
 
 Three things follow from that:
 
@@ -76,7 +76,7 @@ Because they are needed in different places and change at different speeds.
 - **A project depends on the data, never on the GPU code.** A project names `MeshRendererComponent`, `Material` and `RenderingManager`, so its DLL links the crate that defines them. If that crate linked wgpu, every project build, and every project hot reload, would carry it.
 - **A headless run needs the data but cannot use a GPU.** Test suites and servers spawn cameras, load materials and save scenes. The host therefore loads the data crate in every run and the GPU module only with a window. Without the data crate, a scene loader would not know `MeshRendererComponent` and would drop it.
 - **Reloading the drawing code must not touch the world.** The data crate registers every component and asset type, so the world keeps pointers into the data crate's DLL. The GPU module registers no data at all: its `register` returns 0 and declares nothing. Reloading it touches no component column and no asset table.
-- **The editor and C# need the data, not the GPU code.** The Inspector shows a mesh renderer's fields, and the data crate declares that a material's `shader` field takes a `Shader`. C# projects reach the same types through the mirror in the data crate's `managed/` folder.
+- **The editor and C# need the data.** The Inspector shows a mesh renderer's fields, and the data crate declares that a material's `shader` field takes a `Shader`. C# projects reach the same types through the mirror in the data crate's `managed/` folder.
 
 The split has one cost. The GPU module compiles in its own copy of the data crate's types, so when the data crate changes, the GPU module must be rebuilt too. The development host does that in the same frame boundary (see [What happens when the data crate reloads?](#what-happens-when-the-data-crate-reloads)).
 
@@ -194,7 +194,7 @@ A failure is per asset and never fatal. A texture that does not upload, a shader
 
 ### What happens when an asset is missing?
 
-The renderer falls back instead of failing. It builds a **default shader and material pair** when it starts, from the embedded WGSL of the simple pipeline's lit shader, before any asset store exists.
+The renderer falls back and does not fail. It builds a **default shader and material pair** when it starts, from the embedded WGSL of the simple pipeline's lit shader, before any asset store exists.
 
 | Situation                                        | What the instance draws with       |
 | ------------------------------------------------ | ---------------------------------- |
@@ -226,7 +226,7 @@ The renderer draws every instance that shares a rendering order, a shader, a mat
 
 Each index and version keeps only its low byte. The key is only ever compared, and the item carries its real handles beside it, so a value above 255 can merge or split runs but never draws with the wrong objects.
 
-> **Example:** a scene has 900 green cubes and 100 red spheres, both materials on the PBR shader. The queue sorts into two runs: 900 items with (PBR shader, green, cube), then 100 with (PBR shader, red, sphere). The opaque pass records two instanced draws instead of 1,000.
+> **Example:** a scene has 900 green cubes and 100 red spheres, both materials on the PBR shader. The queue sorts into two runs: 900 items with (PBR shader, green, cube), then 100 with (PBR shader, red, sphere). The opaque pass records two instanced draws rather than 1,000.
 
 ### How do positions reach the GPU?
 
@@ -269,7 +269,7 @@ Named colour textures that one pass writes and later passes read. They let the c
 - **They belong to the surface.** Every surface has its own set, sized to it.
 - **They are half-float** (`Rgba16Float`), because a lit picture holds values well above 1.0 and an 8-bit target would cut them off before the tonemap pass can bring them back.
 - **The first pass that names a target decides its size**, through its `target_scale`. Only a fullscreen pass can draw at a smaller size.
-- **A pass reads a target through `inputs`**, a map from the shader's texture slot to the target's name. The name `depth` means the surface's depth buffer instead of a colour target.
+- **A pass reads a target through `inputs`**, a map from the shader's texture slot to the target's name. The name `depth` means the surface's depth buffer.
 - **A pass can write several targets at once** with `extra_targets`, in the order the shader's `SV_TARGET1`, `SV_TARGET2` and so on name them. That is how a geometry pass can leave a normal buffer for a later pass.
 
 The PBR chain shows the shape:
@@ -289,7 +289,7 @@ The PBR chain shows the shape:
 
 A game, an extension or the editor can append a pass of its own after the chain a surface runs, without replacing that chain. The `RenderingManager` resource holds those:
 
-- `set_append_pipeline(owner, pipeline, surfaces, order)` adds one. `owner` is the package asking for it, so a second call from the same owner replaces its own entry instead of stacking a second copy. `order` places it among the other owners' passes: the higher the number, the later it runs, and two owners with the same number run in name order.
+- `set_append_pipeline(owner, pipeline, surfaces, order)` adds one. `owner` is the package asking for it, so a second call from the same owner replaces its own entry. `order` places it among the other owners' passes: the higher the number, the later it runs, and two owners with the same number run in name order.
 - `clear_append_pipeline(owner)` drops it. A module that stops appending calls this on every generation, so a reload never leaves a pass pointing at an asset the new image no longer holds.
 
 Each appended pass carries a `PassSurfaces`: `Every` runs it on every surface the frame draws, including a game's window, and `EditorViews` runs it only on the surfaces the frame marks as editor views. That is what keeps an editor's own pass off a game's window.
@@ -298,7 +298,7 @@ They run **after the surface's chain has finished, without clearing**, so they d
 
 > **Example:** the editor appends a pass that outlines the selection. It declares `PassSurfaces::EditorViews`, so the outline appears in the Scene views and never in the Game tab, and it reads `depth` to fade the part of the outline behind other geometry.
 
-The renderer logs the set it ran when it changes: `[render] append passes` with the surface and the pass names, so a suite can read where an appended pass drew instead of inferring it from pixels.
+The renderer logs the set it ran when it changes: `[render] append passes` with the surface and the pass names, so a suite can read where an appended pass drew and not infer it from pixels.
 
 ## Which instances does a geometry pass draw?
 
@@ -432,7 +432,7 @@ So a frame that draws three surfaces syncs the assets, sorts the queue and uploa
 
 > **Example:** the editor shows `Scene`, `Scene 2` and `Game`. `Game` is the primary surface. It has no binding in `SurfaceCameras`, so it draws through the project's own camera. `Scene` and `Scene 2` are extra surfaces with view bindings to the editor's orbit cameras, so they are the frame's `editor_views` and draw the grid, the outlines and the gizmo. One frame and one instance upload feed all three.
 
-The frontend decides when each surface may present, because only it knows the window system. `set_surface_ready(id, false)` makes the renderer skip that surface instead of blocking on it, so one blocked surface never stalls another or the event loop.
+The frontend decides when each surface may present, because only it knows the window system. `set_surface_ready(id, false)` makes the renderer skip that surface and not block on it. One blocked surface never stalls another or the event loop.
 
 A surface can be restricted to a rectangle with `set_surface_viewport`. When the rectangle does not cover the target and the surface can carry alpha, the surface is cleared to transparent rather than opaque, so the frame does not paint over whatever else shares the window.
 
@@ -450,15 +450,15 @@ A run traces rays only when three things hold, and the startup log says which on
 
 When it runs, the log line is `ray tracing | state=on`. The traced pass writes a per-pixel mask of how much of the key light reaches each surface, and the PBR shader multiplies the key light by it; when the pass does not run, the mask reads as fully lit, so a build without ray tracing draws unshadowed key light. The game decides per frame with the `RayTracedShadows` resource: `enabled` defaults to `true`, so a build that can trace draws traced shadows, and a renderer that cannot trace reads the flag and ignores it. The flag travels in the frame (`RenderFrame::ray_traced_shadows`), so the renderer never reaches back into the world for it. Play leaves it alone, because it is a viewing setting rather than game state.
 
-**Which shaders does it use?** Six stages in the renderer's `res/shaders/raytracing/`: three for the shadows (`shadow_raygen.hlsl`, `shadow_miss.hlsl`, `shadow_closesthit.hlsl`) and three for the reflections (`reflection_raygen.hlsl`, `reflection_miss.hlsl`, `reflection_closesthit.hlsl`). Those stage kinds, and compute stages, cannot be written in WGSL, so they cook to SPIR-V (`<name>.spv`) instead: the file name decides the stage (`*_raygen.hlsl` at `raygen_main`, `*_miss.hlsl` at `miss_main`, `*_closesthit.hlsl` at `closesthit_main`, `*_compute.hlsl` at `cs_main`). A SPIR-V stage is embedded when the module is built, so editing one reloads the renderer rather than hot-reloading the shader.
+**Which shaders does it use?** Six stages in the renderer's `res/shaders/raytracing/`: three for the shadows (`shadow_raygen.hlsl`, `shadow_miss.hlsl`, `shadow_closesthit.hlsl`) and three for the reflections (`reflection_raygen.hlsl`, `reflection_miss.hlsl`, `reflection_closesthit.hlsl`). Those stage kinds, and compute stages, cannot be written in WGSL. Instead, they cook to SPIR-V (`<name>.spv`): the file name decides the stage (`*_raygen.hlsl` at `raygen_main`, `*_miss.hlsl` at `miss_main`, `*_closesthit.hlsl` at `closesthit_main`, `*_compute.hlsl` at `cs_main`). A SPIR-V stage is embedded when the module is built, so editing one reloads the renderer rather than hot-reloading the shader.
 
-**Where is the acceleration structure built?** The renderer rebuilds the structures the traces read whenever the frame's geometry changes, before the traced pass runs. If building them fails, the log says `ray tracing structures are off` and the frame draws unshadowed key light instead, so a driver problem never stops the picture.
+**Where is the acceleration structure built?** The renderer rebuilds the structures the traces read whenever the frame's geometry changes, before the traced pass runs. If building them fails, the log says `ray tracing structures are off` and the frame draws unshadowed key light. A driver problem never stops the picture.
 
 **Does it trace reflections too?** Yes, on the same build option and the same structures. A second traced pass shoots one ray per pixel of every surface and writes a colour per pixel; the PBR shader blends it into the shaded colour by how metallic and smooth the material is, so a matte surface is unchanged and a polished one shows what it faces. The game switches it per frame with the `RayTracedReflections` resource (`RenderFrame::ray_traced_reflections`), which also defaults to `true`; a renderer that cannot trace reads the flag and ignores it. What the reflection sees is lit by the key light plus a fixed ambient term standing in for indirect light, which this renderer does not compute, so a mirror shows a lifted picture rather than a physically complete one. Each pass names itself once per change: `ray traced shadows | shadowed=<n> pixels=<m>` and `ray traced reflections | lit=<n> pixels=<m> surface=<id>`. The `cube_rt` example is the corridor that shows both, with `T` and `R` switching the two.
 
 ## What is the processor renderer?
 
-`pill_embedded_renderer` is a second renderer. It implements the same `PillRenderer` contract, links the same data crate and the same `pill_rendering_core`, and draws the same frame - but with a CPU rasterizer into an **RGB565 panel framebuffer** instead of onto a GPU surface.
+`pill_embedded_renderer` is a second renderer. It implements the same `PillRenderer` contract, links the same data crate and the same `pill_rendering_core`, and draws the same frame - but with a CPU rasterizer into an **RGB565 panel framebuffer** contrary to the regular GPU surface.
 
 **Why does it exist?** So a device with no GPU can run the same project. It links no wgpu, no window library and no build script, so it builds for a target that has none of them. Flat-shaded, textured, depth-tested pixels come out at the panel's resolution: 240x240 by default, which is the ST7789 panel the first device build targets.
 
