@@ -30,7 +30,7 @@ Smart App Control can block Windows from loading the DLLs that Pill builds while
 
 - Hot reload watches each module's source folder and ignores files in `target/`, `bin/` and `obj/`, so a change there does nothing.
 - One save can produce several file events, so the watcher waits 60 milliseconds before it acts. If your editor writes a file in steps, raise `PILL_WATCH_DEBOUNCE_MS`.
-- The switches can turn parts of it off. `PILL__HOST__HOT_RELOADING` stops the source watcher, `PILL__HOST__ASSETS_HOT_RELOADING` stops the asset and shader watchers, and `PILL__HOST__FUNCTION_HOT_PATCHING` makes an edit to a function body rebuild its module instead of patching the function. [Environment variables](../../engine_guide/other/environment_variables.md) lists every switch and its default.
+- The switches can turn parts of it off. `PILL__HOST__HOT_RELOADING` stops the source watcher, `PILL__HOST__ASSETS_HOT_RELOADING` stops the asset and shader watchers, and `PILL__HOST__FUNCTION_HOT_PATCHING` makes an edit to a function body rebuild its module instead of patching the function. [Environment variables](../../engine_guide/configurations/environment_variables.md) lists every switch and its default.
 
 ## How do I see more of the log?
 

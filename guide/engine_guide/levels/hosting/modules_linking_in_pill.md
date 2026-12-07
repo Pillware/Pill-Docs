@@ -48,7 +48,7 @@ That conversion is called **migration**. It works only for components that suppo
 
 Pill and the project can be built in two modes, **development** and **shipping**, and each mode links the engine differently. Development builds link it dynamically so modules can be hot-reloaded. Shipping builds link everything statically into one executable.
 
-For what each mode is for and how to build it, see [Build configurations](../../other/build_configurations.md).
+For what each mode is for and how to build it, see [Build configurations](../../configurations/build_configurations.md).
 
 In development, the engine lives in shared DLLs that are never unloaded, so its state survives while project and extension modules are swapped:
 
@@ -103,6 +103,18 @@ Every module that shares the engine core DLLs must be built exactly the way the 
 > **Example:** the host is built with profiling turned on, and a project is built without it. The project now looks for engine functions under names with a different fingerprint. The engine core DLLs don't have those names, and loading the project fails with "procedure could not be found" on Windows, or `undefined symbol: …` on Linux.
 
 **How Pill prevents this:** the host never builds a project on its own. It generates a small wrapper crate for the project inside the engine's own Cargo workspace (the group of crates that are built together) and builds that instead. The project then uses the same pinned dependency versions as the engine, and the host passes its own feature settings along to the build.
+
+The build command the host runs (`host_cargo_command`) keeps the match:
+
+| Argument or variable                 | Why it is there                                                                                                                              |
+| ------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| `--profile <host's profile>`         | the host's profile is recorded at compile time (`PILL_HOST_PROFILE_DIRECTORY`); a module built in another profile has different symbol names |
+| `--features pill_engine/development` | turns on the engine's development-only code, such as the hot patch slots                                                                     |
+| the host's engine features           | added by `apply_cargo_host_overrides`, so `profiling` and the rest match the host                                                            |
+| `CARGO_TARGET_DIR=target/hot/build`  | builds into a private folder, so cargo never deletes a DLL the host has loaded                                                               |
+| `--offline`                          | avoids waiting on the package cache lock that rust-analyzer can hold                                                                         |
+
+Some hosts cannot list their engine features one by one. The editor, a windowed `pill_standalone` and a host started by the dioxus CLI have extra dependencies, such as the renderer, that also change the engine core's symbol names. These hosts add their own package to the module build (`--package <host package>`), with the features they were built with, so cargo resolves exactly the same dependency graph.
 
 ## Where is linking configured?
 

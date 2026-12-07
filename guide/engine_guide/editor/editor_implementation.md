@@ -22,7 +22,7 @@ This page explains the editor in stages. Each stage builds on the one before it,
 | 10    | How does the editor survive a hot reload?                 | what each kind of reload keeps, rebuilds or drops                      |
 | 11    | What does the editor save between runs?                   | the state files and the scene document                                 |
 
-To build and run the editor, see [Editor inside the engine](editor.md). This page assumes you know [Rendering](../levels/rendering.md) and [User interface](../levels/user_interface.md), at least their first two stages.
+To build and run the editor, see [Editor inside the engine](editor.md). This page assumes you know the [Rendering overview](../rendering/rendering_overview.md) and the first two sections of [User interface](../rendering/user_interface.md).
 
 ---
 
@@ -241,7 +241,7 @@ The editor does not have a renderer of its own for the scene. It uses **the proj
 
 ### How does one renderer draw three viewports?
 
-Each viewport is a **surface** of the same renderer (see [Rendering, Stage 8](../levels/rendering.md#stage-8-what-else-does-the-renderer-draw)):
+Each viewport is a **surface** of the same renderer (see [Surfaces and overlays](../rendering/surfaces_and_overlays.md#what-is-a-surface)):
 
 - **The Game view is the primary surface.** The executable creates the Game view's child window first and attaches the renderer to it, so the project's own camera draws there, chosen the normal way (highest `priority`).
 - **Each scene view is an extra surface**, attached with `attach_surface` on its own child window. Its camera is a `CameraBinding::View`: a camera given as plain data, not an entity. The editor's orbit cameras therefore never appear in your world, never show in the Entities tab, and are never saved into a scene.
@@ -294,7 +294,7 @@ Three rules decide where input goes. Each one exists so that the project and the
 
 ## Stage 8: How is the editor's UI drawn?
 
-[User interface, Stage 8](../levels/user_interface.md#stage-8-how-is-the-editors-ui-different) explains this in full. In short:
+[User interface](../rendering/user_interface.md#how-is-the-editor-s-ui-different) explains this in full. In short:
 
 1. The executable writes **`EguiShellInput`**: the window size, the scale factor, the events the focus rule routed to the shell, the cursor, pasted text.
 2. The shell's **`egui_shell`** post-update system runs one egui pass: the menu bar, the dock and every tab. It reads `EditorSnapshot`, writes `EditorSelection` and queues commands.
@@ -405,6 +405,6 @@ The editor logs under `engine::editor`.
 ## Where to read next
 
 - [Editor inside the engine](editor.md): building, running, the switches, the end-to-end suite.
-- [User interface](../levels/user_interface.md): egui in Pill, and the shell's UI pass in detail.
-- [Rendering](../levels/rendering.md): surfaces, the overlay and picking from the renderer's side.
+- [User interface](../rendering/user_interface.md): egui in Pill, and the shell's UI pass in detail.
+- [Surfaces and overlays](../rendering/surfaces_and_overlays.md): surfaces, the overlay and picking from the renderer's side.
 - [Hot reloading](../levels/hosting/hot_reloading.md): what a module reload keeps, in general.

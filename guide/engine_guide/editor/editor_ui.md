@@ -6,7 +6,7 @@ The editor's UI is **one egui pass per update**, run by a hot-reloadable module,
 
 The executable and the shell never call each other. They exchange **plain data** through world resources whose types live in the shared `pill_editor_core` DLL: `EguiShellInput` goes in, and `EguiShellFrame` comes out. Every piece of UI state that must outlive one pass, such as the egui context, the dock layout and an open dialog, lives in one resource from that DLL, `EguiShellState`. That is why you can hot reload or hot patch the shell while its tabs, windows and selection stay on screen.
 
-This page is for engine developers who change the editor's UI. It assumes you have read [How the editor works](editor_implementation.md), at least Stages 2, 3 and 8, and [User interface, Stage 8](../levels/user_interface.md#stage-8-how-is-the-editor-s-ui-different). Those pages name the parts. This page explains what happens inside them, and which rules shell code must follow.
+This page is for engine developers who change the editor's UI. It assumes you have read [How the editor works](editor_implementation.md), at least Stages 2, 3 and 8, and [How is the editor's UI different?](../rendering/user_interface.md#how-is-the-editor-s-ui-different). Those pages name the parts. This page explains what happens inside them, and which rules shell code must follow.
 
 ## At a glance
 
@@ -608,7 +608,7 @@ Because the record lives in the shared DLL, a reloaded shell finds the theme alr
 
 **Colours** always come from the theme. Shell code asks for a role, such as `style::text()`, `style::panel()` or `style::accent()`, and never writes a colour value. `test_coding_standards.py` refuses `Color32::` literals in the editor's UI code, apart from a short list of places whose job is colour maths. The dock's look comes from `style::dock_style`, and `style::play_tint` tints the menu bar and the tab bars while a play session runs, more strongly while it is paused.
 
-[User interface, Stage 6](../levels/user_interface.md#stage-6-how-do-themes-work) explains the `.theme` files themselves and the path rules for `res/editor/`.
+[How do themes work?](../rendering/user_interface.md#how-do-themes-work) explains the `.theme` files themselves and the path rules for `res/editor/`.
 
 ---
 
@@ -714,6 +714,6 @@ All of them are logged under `engine::editor`.
 
 - [How the editor works](editor_implementation.md): the editor's parts, its update phases, commands and undo.
 - [Extending the editor](extending_editor.md): editor modules, module panels and their liveness markers.
-- [User interface](../levels/user_interface.md): egui in Pill, the project's UI and the theme files.
+- [User interface](../rendering/user_interface.md): egui in Pill, the project's UI and the theme files.
 - [Hot reloading](../levels/hosting/hot_reloading.md) and [Hot function patching](../levels/hosting/hot_function_patching.md): what a reload keeps, and how a single function is replaced.
 - [Editor inside the engine](editor.md): building and running the editor, and its environment variables.

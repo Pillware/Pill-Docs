@@ -13,9 +13,9 @@ Pill reads a few environment variables to find the project, override a project s
 | Hot reload                    | `PILL__HOST__HOT_RELOADING`, `PILL__HOST__FUNCTION_HOT_PATCHING`, `PILL__HOST__ASSETS_HOT_RELOADING`, `PILL_WATCH_DEBOUNCE_MS`, `PILL_CARGO_TIMINGS` | development mode                   |
 | Rendering                     | `PILL_PRESENT_MODE`, `PILL_GPU_PROFILE`, `PILL_SLANGC`                                              | windowed runs, shader work         |
 | Editor                        | `PILL_EDITOR_*`, `LOCALAPPDATA`, `XDG_STATE_HOME`                                                    | editor work and editor tests       |
-| C# projects                   | `PILL_CSHARP_CONFIGURATION`, `PILL_WAIT_FOR_MANAGED_DEBUGGER`, `DOTNET_ROOT`, `ECS_DOTNET_HOSTFXR`   | C# projects                        |
+| C# projects                   | `PILL__HOST__CSHARP_PROFILE`, `PILL_WAIT_FOR_MANAGED_DEBUGGER`, `DOTNET_ROOT`, `ECS_DOTNET_HOSTFXR`  | C# projects                        |
 | Engine tuning and debugging   | `ECS_SLICE_SIZE`, `ENGINE_ERROR_MACRO_DEBUG`, `ENGINE_ERROR_MACRO_DEBUG_DIR`                        | engine developers                  |
-| Test and diagnostic switches  | `PILL_SECOND_VIEW`, `PILL_PICK_TEST`, `PILL_TEST_PANEL_SLOW`, `PILL_BENCH_ENTITIES`, `PILL_WEB_BROWSER`, … | the test suites                    |
+| Test and diagnostic switches  | `PILL_SECOND_VIEW`, `PILL_TEST_PANEL_SLOW`, `PILL_BENCH_ENTITIES`, `PILL_WEB_BROWSER`, … | the test suites                    |
 | Set internally                | `ECS_CSHARP_PROJECT_*`, `PILL_HOST_*`, Cargo's own variables                                         | nobody; Pill sets them             |
 
 Log levels are not environment variables. They come from the `logging:` key in `project_settings.yaml`.
@@ -77,10 +77,11 @@ the key has none.
 | `modules.pill_physics.physics.gravity_y`     | `PILL__PILL_PHYSICS__PHYSICS__GRAVITY_Y`  |
 | `modules.pill_physics.build.debug_shapes`    | `PILL__PILL_PHYSICS__BUILD__DEBUG_SHAPES` |
 
-The variable wins over both settings files, which is the last layer of the order described in
-[hosting.md](../levels/hosting/hosting.md#configuration). A name that matches no declared setting is reported
-as a warning, with the closest declared setting suggested; `host.strict_settings: true` turns that warning into
-an error. A value of the wrong type, or outside the range the setting declares, is reported the same way.
+The variable wins over both settings files. It is the last layer in
+[Which layers does a build read?](project_settings.md#which-layers-does-a-build-read), which includes the build
+target and board layers. A name that matches no declared setting is reported as a warning, with the closest
+declared setting suggested; `host.strict_settings: true` turns that warning into an error. A value of the wrong
+type, or outside the range the setting declares, is reported the same way.
 
 > **Example:** `PILL__HOST__HOT_RELOADING=0` in the terminal turns the source watcher off for that run, without
 > editing any file.
@@ -132,7 +133,7 @@ These only affect `pill_editor`. Most exist for the editor's test suite.
 
 | Variable                          | Accepted values                  | What it does                                                                                     |
 | --------------------------------- | -------------------------------- | ------------------------------------------------------------------------------------------------ |
-| `PILL_CSHARP_CONFIGURATION`       | `Release` (default), `Debug`     | The configuration the host builds the C# project and the C# runtime in. `Debug` keeps local variables visible to a debugger. Any other value is refused. A shipping build always uses `Release` |
+| `PILL__HOST__CSHARP_PROFILE`      | `debug` (default), `release`     | The override of the `host.csharp_profile` setting: the profile the host builds the C# project and the C# runtime in. `debug` keeps local variables visible to a debugger. Any other value stops the host at startup. `pill.py run --csharp-profile` sets it for you. A shipping build does not read it; it takes `pill.py build --csharp-profile`, which defaults to `release` |
 | `PILL_WAIT_FOR_MANAGED_DEBUGGER`  | any non-empty value              | Pauses the C# runtime at startup until a managed debugger attaches, for at most two minutes       |
 | `DOTNET_ROOT`                     | a folder path                    | A .NET installation to search for the hosting library (`hostfxr`)                                 |
 | `ECS_DOTNET_HOSTFXR`              | a file path                      | One exact `hostfxr` library to use. It wins over every other search, which helps when several .NET SDKs are installed |
@@ -147,13 +148,12 @@ These only affect `pill_editor`. Most exist for the editor's test suite.
 
 ## Which variables are for tests and diagnostics?
 
-These exist for the test suites, and you normally do not set them by hand. `PILL_SECOND_VIEW` and `PILL_PICK_TEST` are only compiled into a development build of the windowed `pill_standalone`.
+These exist for the test suites, and you normally do not set them by hand. `PILL_SECOND_VIEW` is only compiled into a development build of the windowed `pill_standalone`.
 
 | Variable                    | Accepted values       | What it does                                                                                      |
 | --------------------------- | --------------------- | ------------------------------------------------------------------------------------------------- |
 | `PILL_SECOND_VIEW`          | exactly `1`           | The windowed `pill_standalone` opens a second window, drawn as renderer surface 1 with its own camera |
 | `PILL_SECOND_VIEW_SECONDS`  | a number of seconds   | Closes that second window after this long                                                         |
-| `PILL_PICK_TEST`            | exactly `1`           | The windowed `pill_standalone` runs the scene picking test                                        |
 | `PILL_TEST_PANEL_SLOW`      | not zero              | Makes the editor shell's demo panel deliberately slow, to test the editor's slow-panel handling  |
 | `PILL_BENCH_ENTITIES`       | an entity count       | How many entities the `managed` test project's benchmark systems create. Without it, they create none |
 | `PILL_WEB_BROWSER`          | a path to Chrome or Edge | The browser `test_web_smoke.py` opens. Without it, the suite tries known install locations     |
@@ -169,15 +169,26 @@ Do not set these yourself. Pill sets them for its own use:
 | `PILL_UNSET_SWITCH_FOR_TESTS`                      | nobody                                    | a name the unit tests read to check what an unset switch means          |
 | `CARGO_MANIFEST_DIR`, `OUT_DIR`, `PROFILE`, `RUSTC`, … | Cargo                                  | read by build scripts                                                   |
 
-One more variable matters without being Pill's own: a shipping build must not inherit `-C prefer-dynamic` through `RUSTFLAGS`. `pill.py build` clears `RUSTFLAGS` for you (in `devops/core/build.py`), which is one reason shipping builds go through it.
+`RUSTFLAGS` is not a Pill variable; a shipping build replaces it to drop the workspace's `-C prefer-dynamic`. [How does shipping mode build a project?](build_configurations.md#how-does-shipping-mode-build-a-project) explains why.
+
+## Which variables are for builds and targets?
+
+The target pages own the variables that only a build reads:
+
+| Variable | Page |
+| --- | --- |
+| `PILL_ARTIFACTS_DIR` | [Desktop builds](targets/standalone_target.md) |
+| `PILL_EMBEDDED_BOARD`, `PILL_EMBEDDED_TARGET_DIR`, `MCU`, `ESP_IDF_SDKCONFIG_DEFAULTS` | [Embedded builds](targets/embedded_target.md) |
+
+A browser build reads the build-only variables in [Browser builds](targets/web_target.md).
 
 ## Where is this in the code?
 
-- `modules/hosting/pill_development_host/src/config.rs` - the hot reload switches, `PILL_CARGO_TIMINGS` and `PILL_CSHARP_CONFIGURATION`.
+- `modules/hosting/pill_development_host/src/config.rs` - the hot reload switches, `PILL_CARGO_TIMINGS` and the MSBuild configuration each C# profile names.
 - `modules/engine/pill_engine_core/src/settings/project.rs` - the `PILL__` name a setting's override uses, and the resolution order.
 - `modules/hosting/pill_development_host/src/watchers/shared.rs` - `PILL_WATCH_DEBOUNCE_MS`.
 - `modules/extensions/rendering/pill_renderer/modules/runtime/src/surface.rs` and `profiler.rs` - `PILL_PRESENT_MODE` and `PILL_GPU_PROFILE`.
 - `modules/editor/pill_editor/src/` and `modules/editor/pill_editor_core/src/` - the `PILL_EDITOR_*` switches and the state folder.
 - `modules/csharp/pill_csharp_bridge/src/csharp_runtime.rs` and `modules/csharp/pill_csharp_runtime/src/LoaderInterop.cs` - the .NET variables.
 - `modules/engine/pill_engine_core/src/config.rs` - `ECS_SLICE_SIZE`.
-- `modules/frontends/pill_standalone/src/windowed_standalone.rs` - `PILL_SECOND_VIEW` and `PILL_PICK_TEST`.
+- `modules/frontends/pill_standalone/src/windowed_standalone.rs` - `PILL_SECOND_VIEW`.

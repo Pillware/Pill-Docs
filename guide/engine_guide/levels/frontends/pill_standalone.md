@@ -21,10 +21,12 @@ Why any of that lives in a separate executable is covered in [Frontends](fronten
 
 The mode is chosen at build time, and it decides what sits behind `FrameDriver`.
 
-| Mode            | Built with                                      | What runs behind the loop                                      |
-| --------------- | ----------------------------------------------- | -------------------------------------------------------------- |
-| **Development** | `cargo run --package pill_standalone` (default) | The development host: builds, loads, watches, reloads, patches |
-| **Shipping**    | `python devops/tools/pill.py build <project>`   | The player, running the project the shipping bundle links in   |
+| Mode            | Built with                                                                            | What runs behind the loop                                      |
+| --------------- | ------------------------------------------------------------------------------------- | -------------------------------------------------------------- |
+| **Development** | `python devops/tools/pill.py run <project>`, or `cargo run --package pill_standalone` | The development host: builds, loads, watches, reloads, patches |
+| **Shipping**    | `python devops/tools/pill.py build <project>`                                         | The player, running the project the shipping bundle links in   |
+
+`pill.py run` reads the project's settings and adds the window itself when the project enables a renderer. `cargo run --package pill_standalone`, from `modules/` with `PROJECT_PATH` set, starts the same frontend directly and is headless unless `--features rendering` is added.
 
 Development also compiles C# projects in-process and applies live per-function hot patches. Shipping does neither, and does not even compile the development host.
 
@@ -59,7 +61,7 @@ After that, every window event is translated into the engine's own input vocabul
 
 ## What are the development-only extras?
 
-Two test frontends live in the same executable, both switched on by an environment variable and compiled only in Development mode.
+A test helper lives in the same executable, switched on by an environment variable and compiled only in a windowed Development build.
 
 - **A second window** (`PILL_SECOND_VIEW=1`) draws the same world through a second camera as surface 1. `PILL_SECOND_VIEW_SECONDS` closes it after a while.
 
@@ -75,36 +77,57 @@ The run can end with one of three things: a host failure, a renderer failure, or
 
 - A headless run never exits on its own, and it has no input.
 - Shipping mode never reloads or patches anything; that is a property of the build, not a switch.
-- A build in a Cargo release profile cannot be Development mode: compiling it is refused, because Development mode needs the engine as shared DLLs and the release profile links everything into one image.
+- Only the `debug` profile can be Development mode: the build script refuses `development` in every other profile, including `development-optimized`.
 - It draws nothing itself. The renderer is attached by the host or the player and lives in its own module.
 - It is not the editor. `pill_editor` has its own loop, its own windows and its own overlay.
 
 ## Where is it configured?
 
-**Mode and features** - `modules/frontends/pill_standalone/Cargo.toml`: `development` and `shipping` (exactly one), plus `hot_patch`, `rendering`, `profiling`, `profiling-fine`, `metrics` and `dev-logs`.
+**Mode and features** - `modules/frontends/pill_standalone/Cargo.toml`: `development` and `shipping` (exactly one), plus `rendering`, `profiling`, `profiling-fine`, `metrics` and `dev-logs`. Hot reloading, per-function hot patching and asset hot reloading are startup switches in the project's `host:` settings, not features; see [Project settings inside the engine](../../configurations/project_settings.md).
 
-**Refusals and staging** - `modules/frontends/pill_standalone/build.rs`: refuses `development` in any Cargo release profile, and copies the toolchain's `std` DLL beside the executable, which a development build imports at load time. The copy is made only on Windows, where the loader searches the executable's folder. On Linux the build script copies nothing, and the loader has to find `libstd-*.so` another way, for example through `LD_LIBRARY_PATH`.
+**Refusals and staging** - `modules/frontends/pill_standalone/build.rs`: refuses `development` in every profile except `debug`, and stages the toolchain's std dylib beside the executable, which a development build imports at load time. The staging code is `modules/frontends/build_support/stage_std_dylib.rs`, shared with the editor, and it skips a cross build. On Windows the loader finds the copy in the executable's folder; on Unix the `$ORIGIN` run path set in `modules/.cargo/config.toml` finds it.
 
 **Environment**
 
-| Variable                   | Effect                                       |
-| -------------------------- | -------------------------------------------- |
-| `PROJECT_PATH`             | The project Development mode builds and runs |
-| `ECS_LOG_DIR`              | Adds a file lane to telemetry                |
-| `PILL_SECOND_VIEW`         | Opens the second window (Development only)   |
-| `PILL_SECOND_VIEW_SECONDS` | Closes it after that many seconds            |
+| Variable                   | Effect                                                     |
+| -------------------------- | ---------------------------------------------------------- |
+| `PROJECT_PATH`             | The project the host builds and runs                       |
+| `ECS_LOG_DIR`              | Adds a file lane to telemetry                              |
+| `PILL_SECOND_VIEW`         | Opens the second window (windowed Development builds only) |
+| `PILL_SECOND_VIEW_SECONDS` | Closes the second window after that many seconds           |
 
-**Commands**
+### The `pill.py` script
+
+Run from the repository root:
+
+```powershell
+python devops/tools/pill.py run examples/cube/cube_rust              # Development, windowed when the project enables a renderer
+python devops/tools/pill.py run examples/cube/cube_rust --headless   # Development, headless
+```
+```cmd
+REM Development: a window when the project enables a renderer
+python devops/tools/pill.py run examples/cube/cube_rust
+REM Development: headless
+python devops/tools/pill.py run examples/cube/cube_rust --headless
+```
+```bash
+python devops/tools/pill.py run examples/cube/cube_rust              # Development, windowed when the project enables a renderer
+python devops/tools/pill.py run examples/cube/cube_rust --headless   # Development, headless
+```
+
+### Raw `cargo`
+
+Run from `modules/`, with `PROJECT_PATH` set:
 
 ```powershell
 cd modules
-$env:PROJECT_PATH = "../examples/local/project_rs"
+$env:PROJECT_PATH = "../examples/cube/cube_rust"
 cargo run --package pill_standalone                        # Development, headless
 cargo run --package pill_standalone --features rendering   # Development, windowed
 ```
 ```cmd
 cd modules
-set PROJECT_PATH=../examples/local/project_rs
+set PROJECT_PATH=../examples/cube/cube_rust
 REM Development, headless
 cargo run --package pill_standalone
 REM Development, windowed
@@ -112,12 +135,12 @@ cargo run --package pill_standalone --features rendering
 ```
 ```bash
 cd modules
-export PROJECT_PATH="../examples/local/project_rs"
+export PROJECT_PATH="../examples/cube/cube_rust"
 cargo run --package pill_standalone                        # Development, headless
 cargo run --package pill_standalone --features rendering   # Development, windowed
 ```
 
-A Shipping build comes from `python devops/tools/pill.py build <project>`; see [Build configurations](../../other/build_configurations.md). The host itself is described in [Hosting](../hosting/hosting.md).
+A shipping-mode build comes from `python devops/tools/pill.py build <project>`. [Standalone builds](../../configurations/targets/standalone_target.md) describes what it produces, and [Build configurations](../../configurations/build_configurations.md) the steps every shipping-mode build shares. The host itself is described in [Hosting](../hosting/hosting.md).
 
 ## Why does a shipping build name the package?
 

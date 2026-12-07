@@ -234,6 +234,14 @@ build_target_overrides:
 
 An **overlay** is a settings document that sets only some keys, so `host:`, `engine:`, `editor:` and `modules:` mean inside it what they mean in the base document. A build is named by a `BuildTargetId`, spelled `<frontend>` for the frontend's shared settings or `<frontend>.<name>` for one build target.
 
+| Key                              | What it does                                                                                                                              |
+| -------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| `device.board`                   | the board folder the build takes its ESP-IDF settings, flash layout and renderer values from; an embedded build names one                 |
+| `device.flash_use_limit_percent` | the share of the factory app partition the image may use; 90 when unset. The build's size check reads it, and the bundle carries it in the render profile |
+| `modules.<entry>.<key>`          | any setting the build changes, exactly as `project_settings.yaml` writes it - a runtime value included, which the bundle bakes            |
+
+The triple is not written in the project: it is the board's, and the board folder's `board.yaml` states it beside the chip. `--build-target` takes the build's spelling, never a target triple; the build asks the resolver what the build is and passes the board's triple to cargo.
+
 The reader refuses shapes that would give one thing two spellings, or that make no sense for a build. Each refusal is a parse error, so the file does not load at all:
 
 - a top-level `targets:`, which `build_target_overrides:` replaced

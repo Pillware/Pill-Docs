@@ -18,11 +18,11 @@ Every build makes one choice on each of four questions, called the **build axes*
 | Build axis              | Values                                                                            | Picked by                                             |
 | ----------------------- | --------------------------------------------------------------------------------- | ----------------------------------------------------- |
 | Mode                    | development, shipping                                                             | the command you run: `pill.py run` or `pill.py build` |
-| Rust compiler profile   | `debug`, `development-optimized`, `release`, `release-fast`, `release-with-debug` | `--profile`                                           |
+| Rust compiler profile   | `debug`, `development-optimized`, `release`, `release-fast`, `release-with-debug` | `--rust-profile`                                      |
 | Window                  | headless, windowed                                                                | the `rendering` feature                               |
-| .NET configuration (C#) | `Release`, `Debug`                                                                | `PILL_CSHARP_CONFIGURATION`                           |
+| C# profile              | `debug`, `release`                                                                | `--csharp-profile`                                    |
 
-> **Example:** `python devops/tools/pill.py run examples/my_project`, for a project that enables a renderer, is development mode, the `debug` profile, windowed, and `Release` for C#. That is the configuration you use most of the time.
+> **Example:** `python devops/tools/pill.py run examples/my_project`, for a project that enables a renderer, is development mode, the `debug` Rust profile, windowed, and the `debug` C# profile. That is the configuration you use most of the time.
 
 ## What is the difference between development and shipping mode?
 
@@ -200,18 +200,18 @@ Use `debug` while you work, `development-optimized` when you measure performance
 
 An unoptimized `debug` build can be 10 to 50 times slower than an optimized one. Its timings show which parts are slow compared to each other, but not how fast the shipped project will be.
 
-`pill.py build` takes `--profile`. `pill.py run` accepts it but ignores it, so pick a development profile with `cargo run` from the `modules/` folder, with `PROJECT_PATH` set as shown above:
+`pill.py build` takes `--rust-profile`. `pill.py run` refuses it, so pick a development profile with `cargo run --profile` from the `modules/` folder, with `PROJECT_PATH` set as shown above:
 
 ```powershell
-python devops/tools/pill.py build examples/my_project --features rendering --profile release-fast
+python devops/tools/pill.py build examples/my_project --features rendering --rust-profile release-fast
 cargo run --package pill_standalone --profile development-optimized --features rendering
 ```
 ```cmd
-python devops/tools/pill.py build examples/my_project --features rendering --profile release-fast
+python devops/tools/pill.py build examples/my_project --features rendering --rust-profile release-fast
 cargo run --package pill_standalone --profile development-optimized --features rendering
 ```
 ```bash
-python devops/tools/pill.py build examples/my_project --features rendering --profile release-fast
+python devops/tools/pill.py build examples/my_project --features rendering --rust-profile release-fast
 cargo run --package pill_standalone --profile development-optimized --features rendering
 ```
 
@@ -225,26 +225,45 @@ Run windowed to see your project. Run headless to test logic without a window or
 
 A headless run still loads your project, its extensions and the renderer's data, such as its components and assets. It only leaves out the window and the GPU renderer. That makes headless runs useful for automated tests and for machines without a graphics card.
 
-## What is the .NET configuration for?
+## Which C# profile should I use?
 
-It decides whether your C# code is compiled with optimizations. It only matters for C# projects.
+The C# profile decides whether your C# code is compiled with optimizations. It only matters for C# projects.
 
-By default C# code is built in `Release`. Set `PILL_CSHARP_CONFIGURATION=Debug` when you want to step through your C# code in a debugger and see its local variables. Add `PILL_WAIT_FOR_MANAGED_DEBUGGER=1` to make the project wait until the debugger is attached.
+| C# profile | Optimized? | Default of                                    | Use it when                                                   |
+| ---------- | ---------- | --------------------------------------------- | ------------------------------------------------------------- |
+| `debug`    | no         | `pill.py run`                                 | you work on the project and may step through it in a debugger |
+| `release`  | yes        | `pill.py build`                               | you ship, or you measure how fast your C# code runs           |
+
+A `debug` build keeps your local variables, so a debugger can show them. A `release` build is faster, but the compiler removes local variables it does not need, so a debugger cannot show them. Both keep line numbers in error messages.
+
+Pass `--csharp-profile` to pick the other one:
 
 ```powershell
-$env:PILL_CSHARP_CONFIGURATION = "Debug"
+python devops/tools/pill.py run examples/my_csharp_project --csharp-profile release
+python devops/tools/pill.py build examples/my_csharp_project --csharp-profile debug
+```
+```cmd
+python devops/tools/pill.py run examples/my_csharp_project --csharp-profile release
+python devops/tools/pill.py build examples/my_csharp_project --csharp-profile debug
+```
+```bash
+python devops/tools/pill.py run examples/my_csharp_project --csharp-profile release
+python devops/tools/pill.py build examples/my_csharp_project --csharp-profile debug
+```
+
+To change what development runs use without passing the option each time, set `host.csharp_profile` in `project_settings.yaml`. See [Which settings can I change?](project_settings.md#which-settings-can-i-change)
+
+When you attach a debugger, set `PILL_WAIT_FOR_MANAGED_DEBUGGER=1` before you start the project. It waits until the debugger is attached, so breakpoints in startup code are hit.
+
+```powershell
 $env:PILL_WAIT_FOR_MANAGED_DEBUGGER = "1"
 ```
 ```cmd
-set PILL_CSHARP_CONFIGURATION=Debug
 set PILL_WAIT_FOR_MANAGED_DEBUGGER=1
 ```
 ```bash
-export PILL_CSHARP_CONFIGURATION="Debug"
 export PILL_WAIT_FOR_MANAGED_DEBUGGER="1"
 ```
-
-A shipping build always compiles C# in `Release`.
 
 ## Which options can I pass?
 
@@ -257,15 +276,16 @@ A shipping build always compiles C# in `Release`.
 | `--editor`                            | `run`                      | Starts the editor instead of the project alone                                                 |
 | `--web`                               | `run`                      | Builds the unoptimized browser page into `build/web/`                                          |
 | `--features <list>`                   | `build`                    | Turns on cargo features, such as `rendering` for a window                                      |
-| `--profile <name>`                    | `build`                    | The Rust profile; see [Which Rust profile should I use?](#which-rust-profile-should-i-use)     |
+| `--rust-profile <name>`               | `build`                    | The Rust profile; see [Which Rust profile should I use?](#which-rust-profile-should-i-use)     |
+| `--csharp-profile debug\|release`      | `run`, `build`             | The C# profile; see [Which C# profile should I use?](#which-c-profile-should-i-use)            |
 | `--csharp-aot`                        | `build`                    | Ships a C# project as NativeAOT                                                                |
 | `--no-wasm-opt`                       | `build` for the browser    | Skips the final size optimization                                                              |
-| `--analyze-size`                      | `build`                    | Prints how much space each part of the program takes; the breakdown by crate needs `cargo-bloat` (`cargo install cargo-bloat`) |
+| `--analyze-size`                      | `build`                    | Meant to print how much space each part of the program takes; it does not work yet, and the build stops with a cargo error |
 | `--local_project_settings`            | `run`, `build`, `settings` | Also reads your `project_settings.local.yaml`, which `build` and `settings` leave out otherwise |
 | `--print-command`                     | `run`, `build`             | Prints the command instead of running it                                                       |
 | `--timings`, `-p`, `--release`        | `build`                    | Passed to cargo unchanged                                                                      |
 
-A command accepts the other commands' options without complaint, and ignores them. `pill.py build --web` builds a program for your computer, not a page; the browser build is `--build-target web`.
+A command refuses an option it has no use for, and says so: `pill.py run` refuses `--features` and `--rust-profile`, `--csharp-profile` is refused for a Rust project, and `pill.py build --web` is refused because the browser build is `--build-target web`. Two cases are accepted and have no effect: `pill.py run` takes `--build-target` but always runs with your base settings, and `pill.py run --web` ignores `--headless` and `--local_project_settings`.
 
 ## What does each command run underneath?
 
@@ -281,7 +301,7 @@ A command accepts the other commands' options without complaint, and ignores the
 | `pill.py build <project> --build-target web`         | `wasm-pack build --release`, which runs cargo for the browser                                    |
 | `pill.py run <project> --web`                        | `wasm-pack build --dev`                                                                          |
 
-`--features` and `--profile` go straight onto the cargo command. `--csharp-aot` changes the `dotnet` command that builds your C# code, not the cargo one.
+`--features` goes straight onto the cargo command, and `--rust-profile <name>` becomes cargo's `--profile <name>`. `--csharp-profile` and `--csharp-aot` change the `dotnet` command that builds your C# code, not the cargo one.
 
 `pill.py build` does more than its cargo command. First it works out and bakes your settings, writes the shipping crate, and for a C# project builds your C# code with `dotnet`. It also clears `RUSTFLAGS`, which a release build needs. So a `cargo build` line copied from `--print-command` does not make a shipping program by itself: use `pill.py build` to ship.
 
@@ -305,7 +325,7 @@ PROJECT_PATH=D:\Programming\Pill\examples\cube\cube_rust cargo run -p pill_stand
 
 Run that line from the `modules/` folder. The `PROJECT_PATH=… cargo run` form works in bash; in PowerShell or cmd, set `PROJECT_PATH` first, as [How do I run my project in development mode?](#how-do-i-run-my-project-in-development-mode) shows.
 
-[Which cargo commands run underneath?](../../engine_guide/other/build_configurations.md#which-cargo-commands-run-underneath) in the engine guide has every command in full, with its folder and environment.
+[Which cargo commands run underneath?](../../engine_guide/configurations/build_configurations.md#which-cargo-commands-run-underneath) in the engine guide has every command in full, with its folder and environment.
 
 ## What can I not combine?
 
@@ -316,6 +336,7 @@ Pill refuses combinations that cannot work, and tells you why when it does.
 - **The editor in shipping mode.** The editor is a development tool and is never built for shipping, so `pill.py build --editor` is refused.
 - **C# in the browser or on a board.** Those builds support Rust projects only.
 - **A build named by cargo's `--target`.** `pill.py` refuses it. Name the build with `--build-target` instead; a board build takes its target triple from the board.
+- **A profile without its language.** `pill.py` refuses `--profile`, because it could mean either language. Use `--rust-profile` or `--csharp-profile`.
 
 ## Where is this in the code?
 
@@ -327,4 +348,4 @@ Pill refuses combinations that cannot work, and tells you why when it does.
 - `modules/Cargo.toml` - the Rust profiles.
 - `examples/cube_esp32/` - a project that builds for several boards, and the steps to set up a board.
 - [Project settings](project_settings.md) - build targets, and the values a shipped build carries.
-- [Build configurations inside the engine](../../engine_guide/other/build_configurations.md) - how the build configurations work inside the engine.
+- [Build configurations inside the engine](../../engine_guide/configurations/build_configurations.md) - how the build configurations work inside the engine.

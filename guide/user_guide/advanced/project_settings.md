@@ -120,6 +120,7 @@ These are the settings of the host, the engine and the editor:
 | `host.assets_hot_reloading`  | `true`  | Whether the host watches your assets and the shaders.                                       |
 | `host.assets.scan_on_start`  | `false` | Whether every source asset is imported right after the project starts.                      |
 | `host.strict_settings`       | `false` | Whether a settings problem stops the run instead of printing a warning.                     |
+| `host.csharp_profile`        | `debug` | How a development run builds a C# project: `debug`, which a debugger can step through, or `release`, which is optimized. See [Which C# profile should I use?](build_configurations.md#which-c-profile-should-i-use) |
 | `host.logging.level`         | `""`    | One log level for everything: `off`, `error`, `warn`, `info`, `debug` or `trace`.           |
 | `host.logging.targets`       | `{}`    | A log level per log target, for example `engine::rendering: debug`.                         |
 | `host.logging.timestamp`     | `""`    | How each log line writes its time: `date_time` or `time`.                                   |
@@ -401,4 +402,4 @@ See [Editor](../editor/editor.md) for the details.
 - `modules/engine/pill_engine_core/src/settings/` - what a setting is, the order of the places a value comes from, and build targets.
 - `modules/hosting/pill_settings/` - the `settings` command's tool, which shipping builds use too.
 - `devops/tools/pill.py` - the `run`, `build` and `settings` commands.
-- [Project settings inside the engine](../../engine_guide/other/project_settings.md) - how all of this works inside the engine.
+- [Project settings inside the engine](../../engine_guide/configurations/project_settings.md) - how all of this works inside the engine.

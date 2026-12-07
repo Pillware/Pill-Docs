@@ -309,7 +309,7 @@ A few pieces deserve one more sentence each:
 - **C# projects** run through a bridge: the engine stays in Rust, the project's systems are written in C#, and C# code reloads through an in-process compiler.
 - **Shipping mode** generates one crate that names the project and its extensions as ordinary dependencies, and links everything into one executable with no hot reload.
 
-See [Build configurations](../other/build_configurations.md) for how each mode is built, [Starting a statically linked project](hosting/hosting_advanced.md) for how shipping mode starts a project it cannot name, and [`pill_standalone`](frontends/pill_standalone.md) and [`pill_web`](frontends/pill_web.md) for the two game frontends.
+See [Build configurations](../configurations/build_configurations.md) for how each mode is built, [Starting a statically linked project](hosting/hosting_advanced.md) for how shipping mode starts a project it cannot name, and [`pill_standalone`](frontends/pill_standalone.md) and [`pill_web`](frontends/pill_web.md) for the two game frontends.
 
 ## Where to go next
 
@@ -320,7 +320,7 @@ See [Build configurations](../other/build_configurations.md) for how each mode i
 | change the engine itself                            | [The engine crates](engine.md), [Modules](modules.md)             |
 | add or change an extension                          | [Extensions](extensions.md)                                       |
 | work on hot reload                                  | [Hosting](hosting/hosting.md), [Hot reloading](hosting/hot_reloading.md), [Hot function patching](hosting/hot_function_patching.md) |
-| run, build and ship                                 | [Build configurations](../other/build_configurations.md), [Environment variables](../other/environment_variables.md) |
+| run, build and ship                                 | [Build configurations](../configurations/build_configurations.md), [Environment variables](../configurations/environment_variables.md) |
 | measure and test                                    | [Profiling](../other/profiling.md), [Automated tests](../devops/automated_tests.md) |
 | follow the code style                               | [Free functions and modules](../coding_style/free_functions_and_modules.md), [Logging guidelines](../coding_style/logging_guidelines.md) |
 

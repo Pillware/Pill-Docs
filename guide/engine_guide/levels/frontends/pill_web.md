@@ -89,7 +89,7 @@ There is no development host in the browser, so nothing builds, loads or reloads
 
 On native targets the crate compiles to nothing: it is gated on `target_arch = "wasm32"` and its dependencies are wasm-only, so desktop builds are unaffected.
 
-**Generated** - the crate compiled into the page's module is `build/pill_web_app`: a `cdylib` with a workspace of its own and a `#[wasm_bindgen(start)]` shim that calls `pill_web::run` with the bundle's static project. `wasm-pack` builds it into `pkg/`, and the page it runs in is `devops/tools/web/index.html`.
+**Generated** - the crate compiled into the page's module is `build/pill_web_app`: a `cdylib` with a workspace of its own and a `#[wasm_bindgen(start)]` shim that calls `pill_web::run` with the bundle's static project. `wasm-pack` builds it into `pkg/`, and the page it runs in is `devops/tools/web/index.html`. [Browser builds](../../configurations/targets/web_target.md) describes every step of the build and what the output folder holds.
 
 **Build** - `pill.py` hands browser builds to `devops/core/web.py`, which regenerates the bundle and that app crate through `devops/tools/generate_shipping_bundle.py --web`, builds them for `wasm32-unknown-unknown`, and writes the page, `pkg/` and `assets.pillpack` to one folder. `pill.py run <project> --web` writes them to `<project>/build/web`, the folder you serve while working; `pill.py build <project> --build-target web` writes them to the build's dated folder (`build/<date>/`), like every other shipping build.
 
@@ -108,4 +108,4 @@ python devops/tools/pill.py run examples/local/renderer_test --web
 
 **Suites** - `devops/tests/test_web_smoke.py` builds a project with a `res` directory and asserts in a headless WebGPU browser: the asset pack was downloaded and mounted, the first frame presented with a camera, that updates keep running (the player's `Heartbeat` line), that no engine error, WebGPU validation error or page exception occurred, the canvas pixels (with Pillow installed) and that a key press without a click, a wheel turn and a mouse button each reach the project.
 
-See also: [Frontends](frontends.md), [`pill_standalone`](pill_standalone.md), and [Build configurations](../../other/build_configurations.md).
+See also: [Frontends](frontends.md), [`pill_standalone`](pill_standalone.md), [Browser builds](../../configurations/targets/web_target.md), and [Build configurations](../../configurations/build_configurations.md).
