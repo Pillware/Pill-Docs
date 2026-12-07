@@ -93,20 +93,22 @@ python devops/ci_cd/verify.py --only editor
 
 ## How do I run the editor in the browser?
 
-Build the browser editor with `build_web.py --editor` and serve the output folder.
+Build the browser editor with `pill.py run --web --editor`, which writes the page into the project's `build/web`, and serve that folder.
 
 ```powershell
-python devops/tools/build_web.py --dev --editor examples/local/project_rs
+python devops/tools/pill.py run examples/local/project_rs --web --editor
 python -m http.server 8000 -d examples/local/project_rs/build/web
 ```
 ```cmd
-python devops/tools/build_web.py --dev --editor examples/local/project_rs
+python devops/tools/pill.py run examples/local/project_rs --web --editor
 python -m http.server 8000 -d examples/local/project_rs/build/web
 ```
 ```bash
-python devops/tools/build_web.py --dev --editor examples/local/project_rs
+python devops/tools/pill.py run examples/local/project_rs --web --editor
 python -m http.server 8000 -d examples/local/project_rs/build/web
 ```
+
+`pill.py build --build-target web` refuses `--editor`: the editor is a development posture, not a shipped artifact.
 
 The browser frontend is `pill_web_editor`. It compiles the egui shell into the wasm module and draws it on a transparent canvas over the scene's canvas. The page's `window.pillEditor.command("<line>")` is its scripted channel, with the same command grammar as the native `PILL_EDITOR_TEST_COMMANDS` file.
 

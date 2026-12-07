@@ -187,8 +187,7 @@ with a configuration error instead.
 > the suggestion, and physics keeps the declared default.
 
 **How does a project-specific override reach a shipped build?** It does not, unless the build is asked to pack
-it: `run_pill.py --shipping --local_project_settings` and `build_shipping.py --local_project_settings` include
-`project_settings.local.yaml` in the bundle. Without the flag the file is a development-time document only.
+it: `pill.py build <project> --local_project_settings` includes `project_settings.local.yaml` in the bundle. Without the flag the file is a development-time document only.
 
 **Code:**
 

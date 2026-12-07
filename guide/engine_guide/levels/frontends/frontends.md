@@ -112,7 +112,7 @@ cd modules
 $env:PROJECT_PATH = "../examples/local/project_rs"
 cargo run --package pill_standalone                        # headless, development mode
 cargo run --package pill_standalone --features rendering   # windowed, development mode
-python ../devops/tools/build_web.py ../examples/local/renderer_test   # browser
+python ../devops/tools/pill.py run ../examples/local/renderer_test --web   # browser
 ```
 ```cmd
 cd modules
@@ -122,14 +122,14 @@ cargo run --package pill_standalone
 REM windowed, development mode
 cargo run --package pill_standalone --features rendering
 REM browser
-python ../devops/tools/build_web.py ../examples/local/renderer_test
+python ../devops/tools/pill.py run ../examples/local/renderer_test --web
 ```
 ```bash
 cd modules
 export PROJECT_PATH="../examples/local/project_rs"
 cargo run --package pill_standalone                        # headless, development mode
 cargo run --package pill_standalone --features rendering   # windowed, development mode
-python ../devops/tools/build_web.py ../examples/local/renderer_test   # browser
+python ../devops/tools/pill.py run ../examples/local/renderer_test --web   # browser
 ```
 
 Shipping mode is covered in [Build configurations](../../other/build_configurations.md).

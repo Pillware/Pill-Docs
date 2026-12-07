@@ -343,7 +343,7 @@ Explain where the behavior is configured and how it is controlled.
 ### Where is linking configured?
 
 - `modules/.cargo/config.toml` — Configures development linking behavior.
-- `devops/ci_cd/build_shipping.py` — Clears the development linking flag for shipping builds.
+- `devops/core/build.py` — Clears the development linking flag for shipping builds.
 
 This helps readers who only want conceptual understanding while still serving developers who need implementation details.
 
@@ -506,7 +506,7 @@ A reader who meets two different words assumes they mean two different things. A
 | **editor module**                        | A module that only the editor builds and loads, to change how the editor works with a project: an extension's `<extension>_editor` crate or a project's `<package>_editor` crate. The code calls it an **editor crate**. | editor plugin, editor add-on                                                                                                                                                      |
 | **host**                                 | The part of Pill that builds, loads and reloads modules in development mode (`pill_development_host`). Say **development host** the first time.                                                            | player, loader                                                                                                                                                                    |
 | **player**                               | The part of Pill that owns the engine and runs the project every update, in every mode (`pill_player`). Not the same as the host. Its main types are still named `Runtime` and `RenderingRuntime` in code. | runtime, core loop                                                                                                                                                                |
-| **frontend**                             | An executable that owns the window, the operating system's events and the main loop, and drives Pill every update: `pill_standalone`, `pill_web`, `pill_editor`.                                           | launcher, shell, app                                                                                                                                                              |
+| **frontend**                             | An executable that owns the window, the operating system's events and the main loop, and drives Pill every update: `pill_standalone`, `pill_web`, `pill_editor`, `pill_embedded`.                          | launcher, shell, app                                                                                                                                                              |
 | **update**                               | One pass of the main loop: input goes in, the systems run, the result is drawn. The code calls it a **frame** (`run_frame`, `FrameDriver`); use "frame" only when naming those.                        | frame, tick, step                                                                                                                                                                 |
 | **headless** / **windowed**              | Running with no window and no renderer vs with both.                                                                                                                                                       | console mode, graphical mode                                                                                                                                                      |
 | **executable**                           | The program you start, for example `pill_standalone.exe`.                                                                                                                                                  | binary, app, exe                                                                                                                                                                  |
@@ -514,6 +514,18 @@ A reader who meets two different words assumes they mean two different things. A
 | **development mode** / **shipping mode** | The two ways to build a project. See `build_configurations.md`.                                                                                                                                            | dev build, shipping build, debug build, release mode (Pill's mode; a Cargo `release` profile is a different axis), posture (the code's name for a mode's compiled implementation) |
 | **build axes**                           | The four settings a build picks one value on, independently of each other: Pill mode, Rust compiler profile, window, and .NET configuration.                                                               | dimension, build matrix                                                                                                                                                           |
 | **build configuration**                  | The four values one build picked, one per axis: development + `debug` + headless + `Release` is one. The mode alone is not the configuration.                                                              | build (when the whole set is meant), combination of settings, posture                                                                                                             |
+| **embedded build**                       | A shipping-mode build for a microcontroller board, made by `pill.py build --build-target embedded.<name>`. It produces an image to flash, not an executable.                                               | device build, firmware build, ESP build                                                                                                                                           |
+| **target triple**                        | Rust's name for the processor and operating system a build compiles for, for example `riscv32imac-esp-espidf`.                                                                                             | target (alone), architecture                                                                                                                                                      |
+| **build target**                         | A named build under `build_target_overrides.<frontend>.targets:` in `project_settings.yaml`, spelled `<frontend>.<name>` (for example `embedded.c6`). Its settings change one shipping build, and an embedded one also names the board it runs on. | target (alone, it is easy to confuse with a target triple), platform                                                                                                              |
+| **overlay**                              | The settings one build target writes, or the settings one frontend's `general:` block writes for every build of that frontend. Shipping builds read overlays; development runs do not.                 | patch (a hot patch is something else), profile                                                                                                                                    |
+| **settings entry**                       | One group of settings with one owner: `host:`, `engine:` or `editor:` at the top of `project_settings.yaml`, or one module's block under `modules:`. Say **entry** once the context is clear.            | section, block, module settings (when `host`, `engine` or `editor` is meant)                                                                                                       |
+| **settings layer**                       | One place a setting's value can come from: the declared default, a board folder, `project_settings.yaml`, `project_settings.local.yaml`, an overlay, or a `PILL__` environment variable.                | level, tier, source (fine for the one layer a value came from)                                                                                                                    |
+| **build option**                         | A setting under `modules.<module>.build` that turns one of the module's cargo features on or off. The module's `Cargo.toml` lists it under `[package.metadata.pill.settings.build]`.                    | build flag, feature (alone; the cargo feature is what a build option turns on)                                                                                                    |
+| **capability**                           | A setting that states what a board's hardware can do, such as `tiers` or `filtering`. Only the board's own folder may set one.                                                                            | board setting, hardware setting                                                                                                                                                   |
+| **board**                                | One model of microcontroller board, for example the ESP32-C6-DevKitC-1, together with its folder of ESP-IDF settings and flash layout.                                                                     | device (when the model is meant), chip (the chip is only one part of a board)                                                                                                     |
+| **panel**                                | The small display wired to a board. The project registers it, and the renderer draws on it instead of on a window.                                                                                        | screen, LCD                                                                                                                                                                       |
+| **render profile**                       | What one kind of board can draw: its shading tiers, kinds of pass, texture features and memory budgets (`RenderProfile`).                                                                                  | profile (alone; a Rust compiler profile is a different thing), capabilities (`RenderCapabilities` is a different type), hardware profile                                          |
+| **capability check**                     | The build step that compares what a project draws with a render profile, then degrades or refuses whatever the profile cannot draw.                                                                       | compatibility check, validation                                                                                                                                                   |
 | **dynamic linking** / **static linking** | Keeping a library as a separate DLL vs copying its code into the module that uses it.                                                                                                                      | dynamic/static binding                                                                                                                                                            |
 | **hot reload**                           | Rebuilding a whole module and swapping it in while the project keeps running.                                                                                                                              | live reload, hot swap                                                                                                                                                             |
 | **hot patch**                            | Replacing a single function body without reloading its module.                                                                                                                                                                          | hot reload (they are different operations)                                                                                                                                        |
@@ -556,21 +568,21 @@ Readers run Pill on different operating systems and in different shells. A comma
 
 ````markdown
 ```powershell
-$env:PROJECT_PATH = "examples/my_project"
-python devops/ci_cd/build_shipping.py                # Rust or C# project
-python devops/ci_cd/build_shipping.py --csharp-aot   # C# project as NativeAOT
+$env:PILL__PILL_PHYSICS__PHYSICS__GRAVITY_Y = "-1.6"
+python devops/tools/pill.py run examples/my_project              # development run
+python devops/tools/pill.py run examples/my_project --headless   # the same, without a window
 ```
 ```cmd
-set PROJECT_PATH=examples/my_project
-REM Rust or C# project
-python devops/ci_cd/build_shipping.py
-REM C# project as NativeAOT
-python devops/ci_cd/build_shipping.py --csharp-aot
+set PILL__PILL_PHYSICS__PHYSICS__GRAVITY_Y=-1.6
+REM Development run
+python devops/tools/pill.py run examples/my_project
+REM The same, without a window
+python devops/tools/pill.py run examples/my_project --headless
 ```
 ```bash
-export PROJECT_PATH="examples/my_project"
-python devops/ci_cd/build_shipping.py                # Rust or C# project
-python devops/ci_cd/build_shipping.py --csharp-aot   # C# project as NativeAOT
+export PILL__PILL_PHYSICS__PHYSICS__GRAVITY_Y="-1.6"
+python devops/tools/pill.py run examples/my_project              # development run
+python devops/tools/pill.py run examples/my_project --headless   # the same, without a window
 ```
 ````
 
@@ -583,7 +595,7 @@ The three blocks run the same commands. Only the shell syntax differs:
 | Comment on its own line       | `# text`                        | `REM text`                              | `# text`                        |
 
 - **Never put a `#` comment after a command in `cmd`.** `cmd` has no `#` comments, so it passes `#` and the words after it to the command as extra arguments. Move the comment to a `REM` line above the command instead.
-- **Write paths with forward slashes** (`devops/ci_cd/build_shipping.py`) in all three blocks. `cargo`, `python` and Pill accept them in every shell, so the paths stay the same in each block.
+- **Write paths with forward slashes** (`devops/tools/pill.py`) in all three blocks. `cargo`, `python` and Pill accept them in every shell, so the paths stay the same in each block.
 - **Keep the same layout around the blocks.** Inside a numbered list, indent all three blocks to the list item's level. Inside a blockquote, start every line of all three blocks with `>`.
 - **Write all three even when the commands are identical.** A block of plain `cargo` or `python` commands looks the same in every shell, but the three labelled blocks tell the reader that the commands were written for their shell too.
 

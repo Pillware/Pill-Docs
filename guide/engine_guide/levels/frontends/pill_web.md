@@ -63,7 +63,7 @@ Assets arrive one of two ways, decided by the project the browser bundle links.
 
 Downloading matters because a browser fetches the whole program before running any of it: a project's assets can be large, so a browser build packs them beside the page instead of embedding them. The pack is a single indexed blob, so it is fetched whole - there is nothing to stream before it is parsed.
 
-The file is `assets.pillpack`, which `devops/tools/build_web.py` copies beside `index.html`; the bundle names it in `StaticProject::asset_pack_url`, the field this frontend fetches.
+The file is `assets.pillpack`, which `devops/core/web.py` (the browser half of `pill.py`) copies beside `index.html`; the bundle names it in `StaticProject::asset_pack_url`, the field this frontend fetches.
 
 > **Example:** `devops/tests/test_web_smoke.py` fails if the pack was not downloaded and mounted, which is how the suite proves the browser build kept the project's assets out of the program.
 
@@ -91,18 +91,18 @@ On native targets the crate compiles to nothing: it is gated on `target_arch = "
 
 **Generated** - the crate compiled into the page's module is `build/pill_web_app`: a `cdylib` with a workspace of its own and a `#[wasm_bindgen(start)]` shim that calls `pill_web::run` with the bundle's static project. `wasm-pack` builds it into `pkg/`, and the page it runs in is `devops/tools/web/index.html`.
 
-**Build** - `devops/tools/build_web.py` regenerates the bundle and that app crate through `devops/tools/generate_shipping_bundle.py --web`, builds them for `wasm32-unknown-unknown`, and leaves the page, `pkg/` and `assets.pillpack` in `<project>/build/web`.
+**Build** - `pill.py` hands browser builds to `devops/core/web.py`, which regenerates the bundle and that app crate through `devops/tools/generate_shipping_bundle.py --web`, builds them for `wasm32-unknown-unknown`, and writes the page, `pkg/` and `assets.pillpack` to one folder. `pill.py run <project> --web` writes them to `<project>/build/web`, the folder you serve while working; `pill.py build <project> --build-target web` writes them to the build's dated folder (`build/<date>/`), like every other shipping build.
 
 ```powershell
-python devops/tools/build_web.py examples/local/renderer_test
+python devops/tools/pill.py run examples/local/renderer_test --web
 # then serve <project>/build/web over HTTP and open the page
 ```
 ```cmd
-python devops/tools/build_web.py examples/local/renderer_test
+python devops/tools/pill.py run examples/local/renderer_test --web
 REM then serve <project>/build/web over HTTP and open the page
 ```
 ```bash
-python devops/tools/build_web.py examples/local/renderer_test
+python devops/tools/pill.py run examples/local/renderer_test --web
 # then serve <project>/build/web over HTTP and open the page
 ```
 

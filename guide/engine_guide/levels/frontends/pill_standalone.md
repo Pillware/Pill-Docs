@@ -24,7 +24,7 @@ The mode is chosen at build time, and it decides what sits behind `FrameDriver`.
 | Mode            | Built with                                      | What runs behind the loop                                      |
 | --------------- | ----------------------------------------------- | -------------------------------------------------------------- |
 | **Development** | `cargo run --package pill_standalone` (default) | The development host: builds, loads, watches, reloads, patches |
-| **Shipping**    | `devops/ci_cd/build_shipping.py`                | The player, running the project the shipping bundle links in   |
+| **Shipping**    | `python devops/tools/pill.py build <project>`   | The player, running the project the shipping bundle links in   |
 
 Development also compiles C# projects in-process and applies live per-function hot patches. Shipping does neither, and does not even compile the development host.
 
@@ -117,7 +117,7 @@ cargo run --package pill_standalone                        # Development, headle
 cargo run --package pill_standalone --features rendering   # Development, windowed
 ```
 
-A Shipping build comes from `python devops/ci_cd/build_shipping.py`; see [Build configurations](../../other/build_configurations.md). The host itself is described in [Hosting](../hosting/hosting.md).
+A Shipping build comes from `python devops/tools/pill.py build <project>`; see [Build configurations](../../other/build_configurations.md). The host itself is described in [Hosting](../hosting/hosting.md).
 
 ## Why does a shipping build name the package?
 
@@ -125,7 +125,7 @@ Because cargo unions the features requested for a package across one invocation.
 
 > **Example:** a shipped executable is built with
 > `cargo build --package pill_standalone --no-default-features --features shipping`,
-> normally through `devops/ci_cd/build_shipping.py`, which also generates the bundle first.
+> normally through `python devops/tools/pill.py build <project>`, which also generates the bundle first.
 
 ## Why is the project bundle a path under `build/`?
 

@@ -53,7 +53,8 @@ export const guideSidebarItems: DefaultTheme.SidebarItem[] = [
         "collapsed": false,
         "items": [
           { "text": "Build configurations", "link": "/guide/user_guide/advanced/build_configurations" },
-          { "text": "Profiling", "link": "/guide/user_guide/advanced/profiling" }
+          { "text": "Profiling", "link": "/guide/user_guide/advanced/profiling" },
+          { "text": "Project settings", "link": "/guide/user_guide/advanced/project_settings" }
         ]
       },
       { "text": "Help", "link": "/guide/user_guide/help/help" }
@@ -155,7 +156,8 @@ export const guideSidebarItems: DefaultTheme.SidebarItem[] = [
           { "text": "Dynamic data", "link": "/guide/engine_guide/other/dynamic_data" },
           { "text": "Environment variables", "link": "/guide/engine_guide/other/environment_variables" },
           { "text": "How gizmos are drawn", "link": "/guide/engine_guide/other/gizmos_rendering" },
-          { "text": "Profiling", "link": "/guide/engine_guide/other/profiling" }
+          { "text": "Profiling", "link": "/guide/engine_guide/other/profiling" },
+          { "text": "Project settings", "link": "/guide/engine_guide/other/project_settings" }
         ]
       }
     ]

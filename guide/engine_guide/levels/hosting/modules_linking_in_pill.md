@@ -107,5 +107,5 @@ Every module that shares the engine core DLLs must be built exactly the way the 
 ## Where is linking configured?
 
 - `modules/.cargo/config.toml`: sets `-C prefer-dynamic` for every crate built from the workspace, which makes development builds link the engine dynamically.
-- `devops/ci_cd/build_shipping.py` (or `.sh`): runs shipping builds with `RUSTFLAGS` cleared, which drops `prefer-dynamic`. A plain `cargo build --release` fails.
+- `devops/core/build.py`, which `pill.py build` runs: runs shipping builds with `RUSTFLAGS` cleared, which drops `prefer-dynamic`. A plain `cargo build --release` fails.
 - `modules/projects_generated/host_project_*`: the generated workspace members the host builds projects through.

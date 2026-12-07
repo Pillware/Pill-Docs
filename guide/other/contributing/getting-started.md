@@ -43,12 +43,9 @@ cd Pill
 git remote add upstream https://github.com/Pillware/Pill.git
 ```
 
-Then run the setup script for your system from the repository root, as [Setup](../../user_guide/introduction/setup.md) describes. The script installs Rust, the build tools, the Slang shader compiler and the .NET 8 SDK. The Setup page also shows how to check that a project runs.
+Then run the setup script for your system from the repository root, as [Setup](../../user_guide/introduction/setup.md) describes. The script installs Rust, the build tools, the Slang shader compiler, Python 3.11 or newer with PyYAML, and the .NET 10 SDK. Every check in `devops/` is a Python script, so that Python also runs the checks; CI uses Python 3.12. The Setup page also shows how to check that a project runs.
 
-The checks you run before opening a PR need two more things that the setup scripts don't install:
-
-- **Python 3.** Every check in `devops/` is a Python script. CI uses Python 3.12.
-- **Rust's WebAssembly target.** The CI gate also lints the browser build, and that step fails without the target.
+The checks you run before opening a PR need one more thing that the setup scripts don't install: **Rust's WebAssembly target**. The CI gate also lints the browser build, and that step fails without the target.
 
 ```powershell
 rustup target add wasm32-unknown-unknown

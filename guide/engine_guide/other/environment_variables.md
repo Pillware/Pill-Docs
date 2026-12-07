@@ -169,7 +169,7 @@ Do not set these yourself. Pill sets them for its own use:
 | `PILL_UNSET_SWITCH_FOR_TESTS`                      | nobody                                    | a name the unit tests read to check what an unset switch means          |
 | `CARGO_MANIFEST_DIR`, `OUT_DIR`, `PROFILE`, `RUSTC`, … | Cargo                                  | read by build scripts                                                   |
 
-One more variable matters without being Pill's own: a shipping build must not inherit `-C prefer-dynamic` through `RUSTFLAGS`. `devops/ci_cd/build_shipping.py` clears `RUSTFLAGS` for you, which is one reason shipping builds go through that script.
+One more variable matters without being Pill's own: a shipping build must not inherit `-C prefer-dynamic` through `RUSTFLAGS`. `pill.py build` clears `RUSTFLAGS` for you (in `devops/core/build.py`), which is one reason shipping builds go through it.
 
 ## Where is this in the code?
 
