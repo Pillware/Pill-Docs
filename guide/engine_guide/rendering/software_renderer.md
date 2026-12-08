@@ -4,7 +4,7 @@
 
 The software renderer, `pill_software_renderer`, draws the render frame on the processor, one triangle at a time, into an **RGB565 framebuffer** at the display's resolution. It links no graphics library and no windowing library, so it runs on a board with no GPU, such as an ESP32 driving a small display.
 
-It reads the same render frame as the GPU renderer and fills it with the same shared code, so the same project draws on both. What changes is how much it can afford. A board's **render profile** decides which shading tiers, which kinds of pass and how much memory the renderer may use. On the desktop, the same renderer runs as a preview of the board, with its frame enlarged into a window.
+It reads the same render frame as the GPU renderer and fills it with the same shared code, so the same project draws on both. What changes is how much it can afford. A board's **render profile** decides which shading tiers, which kinds of pass and how much memory the renderer may use. Outside a board, the same renderer runs as a preview of the board, with its display frame enlarged into a window.
 
 This page assumes you have read [How each update is drawn](frame_drawing.md). [Why rendering is split into crates and renderers](renderers_split.md#what-is-a-render-profile) explains render profiles and the capability check.
 
@@ -24,7 +24,7 @@ This page assumes you have read [How each update is drawn](frame_drawing.md). [W
   6. the UI, then debug lines and labels
         │
         ▼
-  RGB565 framebuffer ──► display_frame ──► a window (desktop preview)
+  RGB565 framebuffer ──► display_frame ──► a window (preview)
                                      └─► the project's display output (board)
 ```
 
@@ -38,7 +38,7 @@ The software renderer implements the same renderer contract as the GPU renderer 
 - **no build script**: it builds for any target Rust builds for;
 - **no allocation per triangle or per pixel**: its big buffers are sized once.
 
-On the desktop it serves a second purpose: it shows what the board will draw, at the board's resolution, without flashing a board.
+In a window it serves a second purpose: it shows what the board will draw, at the board's resolution, without flashing a board.
 
 ## How does it draw a triangle?
 
@@ -73,7 +73,7 @@ The tier a material draws at comes from three places:
 2. **The render profile caps it.** A board without a floating point unit allows only `flat` and `gouraud`.
 3. **The renderer's own tier** is the profile's `default_tier`. A material never draws finer than it.
 
-The renderer applies these three rules itself, on the board as on the desktop. The capability check also plans each material's tier at build time and reports it, but the board does not read that plan yet, so the two can differ (see [What does the capability check do?](renderers_split.md#what-does-the-capability-check-do)).
+The renderer applies these three rules itself, wherever it runs. The capability check also plans each material's tier at build time and reports it, but the board does not read that plan yet, so the two can differ (see [What does the capability check do?](renderers_split.md#what-does-the-capability-check-do)).
 
 > **Example:** a material sets `software_tier` to per pixel, because it has a normal map. On an ESP32-S3 board, which allows all three tiers, it draws per pixel if the build's `default_tier` is `per_pixel`. On an ESP32-C6, which allows only `flat` and `gouraud`, the check caps it to Gouraud (`tier_capped`) and the build prints a warning; if the build sets `on_unsupported: refuse`, the build stops instead. On the board, the material then draws at Gouraud only when the build raises `default_tier` to `gouraud`. With the C6's default, `flat`, it draws flat.
 
@@ -102,7 +102,7 @@ A shader that reads derivatives (`dpdx`, `dpdy`) cannot be shaded one pixel at a
 
 Not on a board yet. The capability check marks a material that uses a project's own shader with the `project_shader_to_default` fallback, which is allowed by default, and the material draws without its shader, at the flat tier. The fallback's name tells the build log why.
 
-In a development run on the desktop, the `interpreter` build option can run some of them (see the next section).
+In a development run, the `interpreter` build option can run some of them (see the next section).
 
 ### What does the interpreter add?
 
@@ -164,9 +164,11 @@ Yes, within what the render profile allows. The software renderer installs no pi
 
 Through `PillRenderer::display_frame`, which returns the finished pixels: packed RGB565, row-major from the top-left, borrowed from the renderer's own buffer, so showing them copies nothing. Where they go next depends on the frontend.
 
-**On the desktop**, the player's display blit widens each pixel to 32-bit colour and stretches the picture over the window, so a 240x240 frame appears as a sharp enlargement. It calls Windows' GDI `StretchDIBits` directly rather than through a crate.
+**In a window**, the player's display blit widens each pixel to 32-bit colour and stretches the picture over the window, so a 240x240 frame appears as a sharp enlargement. It calls Windows' GDI `StretchDIBits` directly rather than through a crate.
 
 **Why no graphics crate for the blit?** A windowing or graphics crate added to a renderer, or anywhere in the host's dependency graph, changes the dependencies every module build resolves. The engine's shared DLLs would then differ between the host and the modules, and a module could no longer load. On a platform with no blit, the frames are still drawn and logged, but the window stays blank.
+
+**In the browser**, `pill_web` widens each pixel to RGBA bytes and draws them into a canvas at the display's size, which it then stretches over the page's canvas without smoothing. It logs `[web] showing the renderer's frames on the canvas` once, at the first frame, and `[web] the renderer's frames cannot be shown on the canvas` once instead when the blit cannot be made, such as when another kind of context already holds the canvas.
 
 **On a board**, there is no window. The project inserts a `DisplayOutputSlot` resource holding its own display driver, and the player hands each finished frame to it. The project owns the output because it chose the display and wired it, so the player names no display, no bus and no SDK. The output declares what differs from one display to the next:
 
@@ -178,7 +180,7 @@ With **double buffering**, the renderer alternates between two framebuffers, so 
 
 ### How large is the display?
 
-On a board, the display is the size of the `DisplayOutputSlot` the project registered. On the desktop, it defaults to 240x240, the ST7789 display the first board build targets. `PILL_DISPLAY_WIDTH` and `PILL_DISPLAY_HEIGHT` change it. A value that is not a positive whole number is ignored, so a typo leaves the default display rather than a buffer with no pixels.
+On a board, the display is the size of the `DisplayOutputSlot` the project registered. Everywhere else, it defaults to 240x240, the ST7789 display the first board build targets. `PILL_DISPLAY_WIDTH` and `PILL_DISPLAY_HEIGHT` change it. A value that is not a positive whole number is ignored, so a typo leaves the default display rather than a buffer with no pixels.
 
 The window's size never changes the display. Resizing the window only stretches the same frame, which is what a preview needs: the picture looks the same on the display and in a 960x960 window.
 
@@ -204,7 +206,7 @@ The renderer fills the same `RenderMetrics` as the GPU renderer, plus counters a
 
 On a board, the player adds its own sections around the draw: waiting for the display, the draw, and handing the frame over. On a board those three set the frame rate.
 
-To run the renderer's own example project on the desktop, from the repository root:
+To run the renderer's own example project in a window, from the repository root:
 
 ```powershell
 $env:PILL_DISPLAY_WIDTH = "240"
@@ -247,7 +249,7 @@ All paths below are inside `modules/extensions/rendering/pill_software_renderer/
 | The built-in shaders as Rust                           | `runtime/shader_generated/generated/`                                                   |
 | The translator and `pill_shader_check`                 | `runtime/shader_translator/src/`                                                        |
 | The interpreter                                        | `runtime/dev_interpreter/src/`                                                          |
-| The desktop blit                                       | `modules/hosting/pill_player/src/frame_blit.rs`                                         |
+| The window blit                                        | `modules/hosting/pill_player/src/frame_blit.rs`                                         |
 | Drawing for a board's display                            | `modules/hosting/pill_player/src/display_rendering.rs`                                    |
 | The display output a project registers                   | `modules/rendering/pill_renderer_api/src/display_output.rs`                               |
 | Each board's render profile                            | `modules/frontends/pill_embedded/res/board_configs/<board>/pill_software_renderer.yaml` |

@@ -4,7 +4,7 @@
 
 Rendering is split so that **only the renderer links a graphics library**. The host talks to the renderer through a small contract crate, a project talks only to the rendering data crate, and both renderers share the code that builds the render frame. Everything outside the renderer is plain data or plain functions.
 
-That split is what lets the same project run headless, draw with the GPU on a desktop or on the processor on a board, and hot reload its renderer while it keeps running. This page explains each crate, how Pill picks the one renderer a run uses, how that renderer is attached and reloaded, and how a board's render profile limits what the software renderer draws.
+That split is what lets the same project run headless, draw with the GPU in a window or a web page, or on the processor on a board, and hot reload its renderer while it keeps running. This page explains each crate, how Pill picks the one renderer a run uses, how that renderer is attached and reloaded, and how a board's render profile limits what the software renderer draws.
 
 This page assumes you have read the [Rendering overview](rendering_overview.md).
 
@@ -145,7 +145,7 @@ The same rules apply in a development run (`pill_development_host`'s `resolve_re
 
 ### Why only one renderer per run?
 
-Because both renderers register a system named `rendering`, and both write the same render frame. Two of them would fill the frame twice and draw twice. Picking one also keeps the other renderer's code out of the build: a board never carries wgpu, and a desktop build never carries the rasterizer it does not use.
+Because both renderers register a system named `rendering`, and both write the same render frame. Two of them would fill the frame twice and draw twice. Picking one also keeps the other renderer's code out of the build: a board never carries wgpu, and a standalone build never carries the rasterizer it does not use.
 
 ### Which renderer may a board use?
 
@@ -159,7 +159,7 @@ renderer_target = 'cfg(target_os = "espidf")'
 
 `pill_software_renderer` declares `espidf`, and `pill_renderer` declares nothing. The tag does not choose a renderer. It only lets the build refuse a wrong one: an embedded build whose selected renderer is not tagged for `espidf` stops before cargo runs.
 
-> **Example:** a project enables `pill_renderer`. A desktop shipping build links `pill_renderer`. An embedded build of the same project stops with an error saying `pill_renderer` is not written for the device. To build for a board, the project enables `pill_software_renderer` instead, as `examples/cube_esp32/cube_esp32_rust` does. That project then draws with the software renderer on the desktop too, as a preview of the board.
+> **Example:** a project enables `pill_renderer`. A standalone build links `pill_renderer`. An embedded build of the same project stops with an error saying `pill_renderer` is not written for the device. To build for a board, the project enables `pill_software_renderer` instead, as `examples/cube_esp32/cube_esp32_rust` does. That project then draws with the software renderer in a window too, as a preview of the board.
 
 ### Does the editor follow `host.renderer`?
 
@@ -267,7 +267,7 @@ Each rendering resource declares what an editor Play session does with it.
 
 A **render profile** describes what one board's software renderer may draw: which shading tiers, which kinds of pass, which texture features, and how much memory the renderer may use. The capability check and the renderer on the board read the same profile, so the build and the board agree on the answer.
 
-Only the software renderer follows a render profile. The GPU renderer takes its limits from the GPU it opened. A target that builds for the desktop names no board, so it carries no profile, and the software renderer keeps its own defaults there.
+Only the software renderer follows a render profile. The GPU renderer takes its limits from the GPU it opened. The `standalone` build target names no board, so a standalone build carries no profile, and the software renderer keeps its own defaults there.
 
 A render profile is plain data, and nothing asks the hardware. The numbers live in the board's own file, `pill_software_renderer.yaml`, beside its ESP-IDF settings under `modules/frontends/pill_embedded/res/board_configs/<board>/`. The build, the development host, the capability check and the shipping bundle all read one resolution of that file.
 
@@ -336,9 +336,7 @@ A **fallback** is a fixed substitute for something the profile cannot draw. Some
 
 The command exits with 0 when everything draws as written or degraded, 1 when the build target refuses something, and 2 when the check could not run, for example because the build target does not exist or a file does not read. The build stops on 1 and on 2, because a check that could not run is not a pass.
 
-The check writes its decisions to `resolved_plan.json`: the **resolved plan**. It records each material's tier, what each pass does and how each texture is stored. The bundle generator embeds the plan and uses it to choose which of the project's own shaders are compiled into the image as code.
-
-**The board does not read the plan yet.** The software renderer has a `set_plan`, but only its tests call it. On the board, each material's tier is worked out again from the render profile alone, and it can differ from what the check reported: with the C6 board, the check plans a material that asks for per-pixel shading at Gouraud, but the board draws it flat, because the renderer's tier is the board's default, flat.
+The check writes its decisions to `resolved_plan.json`: the **resolved plan**. It records each material's tier, what each pass does and how each texture is stored. The bundle generator embeds the plan, uses it to choose which of the project's own shaders are compiled into the image as code, and hands it to the software renderer when the renderer attaches. The renderer draws each material at the tier the plan names, so the picture matches what the check reported.
 
 You can run the check on its own, from the repository root:
 
@@ -356,7 +354,7 @@ Add `--plan <path>` to also write the resolved plan.
 
 ## How does the software renderer use the render profile?
 
-The shipping bundle carries the whole render profile, with the build target's changes already applied, as a value the generated code builds. When the renderer attaches to the display, the player hands it that profile, and the software renderer follows it from the first update. Nothing is looked up or parsed on the board.
+The shipping bundle carries the whole render profile, with the build target's changes already applied, as a value the generated code builds, and the resolved plan as the JSON the check wrote. When the renderer attaches, it applies the profile and reads the plan once, then follows both from the first update. The profile decides the defaults and limits, and the plan decides each material's tier, so the board draws what the check agreed to.
 
 ```text
  board_configs/<board>/pill_software_renderer.yaml
@@ -368,16 +366,18 @@ The shipping bundle carries the whole render profile, with the build target's ch
         ├──► pill_shader_check ──► the report, and resolved_plan.json
         │
         └──► the shipping bundle ──► the profile, built into the image
-                                     (the plan picks which project shaders are compiled)
+                                     (the plan picks the shaders to compile and each material's tier)
                                              │
                                              ▼
-                                     the software renderer follows the profile
+                                     the software renderer follows the profile and the plan
 ```
 
-Applying the profile changes three things:
+Applying the profile and the plan changes five things:
 
-- **The renderer's shading tier** becomes `default_tier`, lowered to a tier the profile allows. A material that asks for no tier draws at the renderer's tier. A material that asks for one draws at that tier, lowered to what the profile allows and never finer than the renderer's tier.
+- **Each material's shading tier** is the tier the plan names, lowered to what the profile allows. A material the plan does not name draws at the renderer's tier, and a material without a plan falls back to its own request.
+- **The renderer's default shading tier** becomes `default_tier`, lowered to a tier the profile allows. It is what a material without an entry of its own uses.
 - **The texture budget and the use of mipmaps** follow the profile.
+- **The largest surface** is `max_resolution`: the renderer allocates its framebuffer and depth buffer at the smaller of that size and the size the display driver reports.
 - **`double_buffering`** decides how each finished picture reaches the display:
 
 | `double_buffering`  | How each finished picture reaches the display                                                      |

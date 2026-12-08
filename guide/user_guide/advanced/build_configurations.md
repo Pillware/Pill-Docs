@@ -18,11 +18,11 @@ Every build makes one choice on each of four questions, called the **build axes*
 | Build axis              | Values                                                                            | Picked by                                             |
 | ----------------------- | --------------------------------------------------------------------------------- | ----------------------------------------------------- |
 | Mode                    | development, shipping                                                             | the command you run: `pill.py run` or `pill.py build` |
-| Rust compiler profile   | `debug`, `development-optimized`, `release`, `release-fast`, `release-with-debug` | `--rust-profile`                                      |
+| Cargo profile           | `debug`, `development-optimized`, `release`, `release-fast`, `release-with-debug` | `--rust-profile`                                      |
 | Window                  | headless, windowed                                                                | the `rendering` feature                               |
 | C# profile              | `debug`, `release`                                                                | `--csharp-profile`                                    |
 
-> **Example:** `python devops/tools/pill.py run examples/my_project`, for a project that enables a renderer, is development mode, the `debug` Rust profile, windowed, and the `debug` C# profile. That is the configuration you use most of the time.
+> **Example:** `python devops/tools/pill.py run examples/my_project`, for a project that enables a renderer, is development mode, the `debug` Cargo profile, windowed, and the `debug` C# profile. That is the configuration you use most of the time.
 
 ## What is the difference between development and shipping mode?
 
@@ -37,7 +37,7 @@ Development mode lets you change the project while it runs. Shipping mode gives 
 | Where do assets come from?              | the files under `res`, read and watched live                 | an asset pack built into the program            |
 | Where do settings come from?            | `project_settings.yaml`, read while the project runs         | the values the build baked into the program     |
 | Does it need the source and Rust tools? | yes, the host builds your code when it starts                | no                                              |
-| Rust profiles                           | `debug`, `development-optimized`                             | `release`, `release-fast`, `release-with-debug` |
+| Cargo profiles                          | `debug`, `development-optimized`                             | `release`, `release-fast`, `release-with-debug` |
 | How do I start it?                      | `python devops/tools/pill.py run <project>`                  | `python devops/tools/pill.py build <project>`   |
 
 The two modes run the same project code. You do not change your project to ship it.
@@ -63,7 +63,7 @@ python devops/tools/pill.py run examples/my_project --headless   # no window
 
 The project path names the folder that holds `project_settings.yaml`, and for a C# project also the `.csproj`. It can be relative to the folder you are in or to the repository root.
 
-`pill.py run` starts the standalone frontend with `cargo run`. Add `--print-command` to see that command without running it. You can also run the frontend yourself from the `modules/` folder, which is how you pick a Rust profile for a development run:
+`pill.py run` starts the standalone frontend with `cargo run`. Add `--print-command` to see that command without running it. You can also run the frontend yourself from the `modules/` folder, which is how you pick a Cargo profile for a development run:
 
 ```powershell
 cd modules
@@ -157,7 +157,7 @@ python devops/tools/pill.py run examples/my_project --web                  # uno
 
 The optimized build ends with a size optimization that takes a while. Add `--no-wasm-opt` to `build` to skip it.
 
-A browser build works like shipping mode: no hot reload, and the assets come from a pack. The pack sits next to the page instead of inside the program, because the browser downloads it separately. C# projects cannot run in the browser.
+A web build works like shipping mode: no hot reload, and the assets come from a pack. The pack sits next to the page instead of inside the program, because the browser downloads it separately. C# projects cannot run in the browser.
 
 ## How do I build for a board?
 
@@ -182,11 +182,11 @@ python devops/tools/pill.py build examples/cube_esp32/cube_esp32_rust --build-ta
 
 The build needs ESP-IDF 5.1.3 with its environment exported, and the espup `esp` Rust toolchain. `examples/cube_esp32/README.md` lists the setup steps.
 
-Before it compiles, the build checks that the board can draw everything your project uses. Where it cannot, the build either draws it a simpler way and warns, or stops and says why. It also stops when the image does not fit the board's flash.
+Before it compiles, the build checks that the board can draw everything your project uses. Where it cannot, the build either draws it a simpler way and warns, or stops and says why. It also stops when the image does not fit the board's flash, and then copies nothing into the build folder.
 
 The build does not flash the board. It copies the image, the board's bootloader and its partition table into the build's dated folder, and the README gives the `espflash` command that flashes them. A board build uses the `release-embedded` profile. C# projects cannot run on a board.
 
-## Which Rust profile should I use?
+## Which Cargo profile should I use?
 
 Use `debug` while you work, `development-optimized` when you measure performance during development, and `release` when you ship.
 
@@ -274,18 +274,18 @@ export PILL_WAIT_FOR_MANAGED_DEBUGGER="1"
 | `--build-target <frontend>[.<name>]`  | `build`, `settings`        | Which build: `standalone` (the default), `web`, or `embedded.<name>` for a board               |
 | `--headless`                          | `run`                      | Runs without a window                                                                          |
 | `--editor`                            | `run`                      | Starts the editor instead of the project alone                                                 |
-| `--web`                               | `run`                      | Builds the unoptimized browser page into `build/web/`                                          |
+| `--web`                               | `run`                      | Builds the unoptimized web page into `build/web/`                                              |
 | `--features <list>`                   | `build`                    | Turns on cargo features, such as `rendering` for a window                                      |
-| `--rust-profile <name>`               | `build`                    | The Rust profile; see [Which Rust profile should I use?](#which-rust-profile-should-i-use)     |
+| `--rust-profile <name>`               | `build`                    | The Cargo profile; see [Which Cargo profile should I use?](#which-cargo-profile-should-i-use)  |
 | `--csharp-profile debug\|release`      | `run`, `build`             | The C# profile; see [Which C# profile should I use?](#which-c-profile-should-i-use)            |
 | `--csharp-aot`                        | `build`                    | Ships a C# project as NativeAOT                                                                |
 | `--no-wasm-opt`                       | `build` for the browser    | Skips the final size optimization                                                              |
-| `--analyze-size`                      | `build`                    | Meant to print how much space each part of the program takes; it does not work yet, and the build stops with a cargo error |
+| `--analyze-size`                      | `build`                    | Prints how much space each part of the program takes, after a successful build                 |
 | `--local_project_settings`            | `run`, `build`, `settings` | Also reads your `project_settings.local.yaml`, which `build` and `settings` leave out otherwise |
-| `--print-command`                     | `run`, `build`             | Prints the command instead of running it                                                       |
+| `--print-command`                     | `run`, `build`             | Prints every command, its folder and its environment instead of running anything               |
 | `--timings`, `-p`, `--release`        | `build`                    | Passed to cargo unchanged                                                                      |
 
-A command refuses an option it has no use for, and says so: `pill.py run` refuses `--features` and `--rust-profile`, `--csharp-profile` is refused for a Rust project, and `pill.py build --web` is refused because the browser build is `--build-target web`. Two cases are accepted and have no effect: `pill.py run` takes `--build-target` but always runs with your base settings, and `pill.py run --web` ignores `--headless` and `--local_project_settings`.
+A command refuses an option it has no use for, and says so: `pill.py run` refuses `--features`, `--rust-profile` and `--build-target`, `pill.py run --web` refuses `--headless` and `--local_project_settings`, `--csharp-profile` is refused for a Rust project, and `pill.py build --web` is refused because the web build is `--build-target web`.
 
 ## What does each command run underneath?
 
@@ -303,7 +303,7 @@ A command refuses an option it has no use for, and says so: `pill.py run` refuse
 
 `--features` goes straight onto the cargo command, and `--rust-profile <name>` becomes cargo's `--profile <name>`. `--csharp-profile` and `--csharp-aot` change the `dotnet` command that builds your C# code, not the cargo one.
 
-`pill.py build` does more than its cargo command. First it works out and bakes your settings, writes the shipping crate, and for a C# project builds your C# code with `dotnet`. It also clears `RUSTFLAGS`, which a release build needs. So a `cargo build` line copied from `--print-command` does not make a shipping program by itself: use `pill.py build` to ship.
+`pill.py build` does more than its cargo command. First it works out and bakes your settings, writes the shipping crate, and for a C# project builds your C# code with `dotnet`. It also sets `RUSTFLAGS` itself, which replaces the development-only linking flag of the engine's workspace; a shipping program cannot be built with that flag. `--print-command` shows the whole sequence in order, with each step's folder and environment, so you can see what runs before cargo. Use `pill.py build` to ship.
 
 The `cargo run` line of `pill.py run` does work by hand. To see it, add `--print-command`:
 
@@ -320,10 +320,13 @@ python devops/tools/pill.py run examples/cube/cube_rust --print-command
 It prints:
 
 ```text
-PROJECT_PATH=D:\Programming\Pill\examples\cube\cube_rust cargo run -p pill_standalone --features rendering
+# 1. Start the development host.
+# from modules/
+# environment: PROJECT_PATH=D:\Programming\Pill\examples\cube\cube_rust
+cargo run -p pill_standalone --features rendering
 ```
 
-Run that line from the `modules/` folder. The `PROJECT_PATH=… cargo run` form works in bash; in PowerShell or cmd, set `PROJECT_PATH` first, as [How do I run my project in development mode?](#how-do-i-run-my-project-in-development-mode) shows.
+Set `PROJECT_PATH` as the comment says, then run the command from the `modules/` folder. [How do I run my project in development mode?](#how-do-i-run-my-project-in-development-mode) shows the PowerShell and cmd forms of setting it.
 
 [Which cargo commands run underneath?](../../engine_guide/configurations/build_configurations.md#which-cargo-commands-run-underneath) in the engine guide has every command in full, with its folder and environment.
 
@@ -343,9 +346,9 @@ Pill refuses combinations that cannot work, and tells you why when it does.
 - `devops/tools/pill.py` - the `run`, `build` and `settings` commands.
 - `devops/core/run.py` - the development run behind `pill.py run`.
 - `devops/core/build.py` - the shipping build behind `pill.py build`, for a computer and for a board.
-- `devops/core/web.py` - the browser build.
+- `devops/core/web.py` - the web build.
 - `modules/frontends/pill_standalone/Cargo.toml` - the `development`, `shipping` and `rendering` features.
-- `modules/Cargo.toml` - the Rust profiles.
+- `modules/Cargo.toml` - the Cargo profiles.
 - `examples/cube_esp32/` - a project that builds for several boards, and the steps to set up a board.
 - [Project settings](project_settings.md) - build targets, and the values a shipped build carries.
 - [Build configurations inside the engine](../../engine_guide/configurations/build_configurations.md) - how the build configurations work inside the engine.

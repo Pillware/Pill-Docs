@@ -2,7 +2,7 @@
 
 ## Summary
 
-`pill_player` is the part of Pill that runs a project: it owns the engine, runs one update at a time, and draws the result when a window is attached. Every executable links it - a development run reaches it through the host, a shipping or browser run uses it directly - so the project runs the same code in every mode.
+`pill_player` is the part of Pill that runs a project: it owns the engine, runs one update at a time, and draws the result when a window is attached. Every executable links it - a development run reaches it through the host, a shipping-mode or web run uses it directly - so the project runs the same code in every mode.
 
 Why that job is split between a player and a host is covered in [Hosting](hosting.md). This document is about the player itself.
 
@@ -133,7 +133,7 @@ Any type that hands out `raw-window-handle` 0.6 window and display handles satis
 1. It registers the linked renderer's `rendering` ECS system under the renderer owner, exactly as its module entry point would.
 2. It builds the backend on the window and wraps both into a `RenderingRuntime`.
 
-The attach is asynchronous because building a backend is: a native frontend blocks on it once, a browser frontend awaits it.
+The attach is asynchronous because building a backend is: a native frontend blocks on it once, a web frontend awaits it.
 
 Each update of a windowed player then runs the engine, draws what the `rendering` ECS system left in the frame, and hands back the snapshot answers the GPU finished since the last update. A world without those resources drops the results rather than growing them.
 
@@ -147,7 +147,7 @@ A shipped project reads its assets from the pack it was built with, never from t
 
 A native shipping build embeds its pack in the executable, and `setup` mounts it before anything initializes.
 
-A browser build cannot embed a pack, so its frontend downloads one and hands the resulting database to `setup_with_asset_database`. The player never fetches anything itself; the `asset_pack_url` field is data for the browser frontend, and the player ignores it.
+A web build cannot embed a pack, so its frontend downloads one and hands the resulting database to `setup_with_asset_database`. The player never fetches anything itself; the `asset_pack_url` field is data for the web frontend, and the player ignores it.
 
 > **Example:** a project loads `res/textures/ground.png` during a module's init. In a shipping build the file is already in the mounted pack, so the load succeeds on the first update. If the file was never packed, the load fails: there is no directory beside the executable to fall back to.
 
@@ -228,4 +228,4 @@ cargo test --package pill_player
 
 Nothing about the player is configured by environment variables: the project path, the extension list and the logging settings are read by the host or the bundle and passed in as data.
 
-See also: [Hosting](hosting.md), [Frontends](../frontends/frontends.md), [`pill_standalone`](../frontends/pill_standalone.md), [`pill_web`](../frontends/pill_web.md), and [How is the engine linked?](modules_linking_in_pill.md).
+See also: [Hosting](hosting.md), [Frontends](../../configurations/targets/frontends.md), [Standalone builds](../../configurations/targets/standalone_target.md), [Web builds](../../configurations/targets/web_target.md), and [How is the engine linked?](modules_linking_in_pill.md).

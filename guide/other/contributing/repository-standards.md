@@ -125,7 +125,7 @@ and the editor, and a change to any of them is `hot_reload`.
 | `editor`     | editor shell, tabs, panels, gizmo, selection, undo, the scripted test channel               |
 | `csharp`     | anything only C# projects notice: bridge, runtime, compiler, analyzers                      |
 | `input`      | input devices and events                                                                    |
-| `web`        | browser builds, the web frontends, the native/web platform layer                            |
+| `web`        | web builds, the web frontends, the native/web platform layer                                |
 | `shipping`   | shipping builds, bundles, static linking                                                    |
 | `devops`     | test suites, tools, setup scripts                                                           |
 | `examples`   | example projects                                                                            |

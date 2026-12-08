@@ -2,7 +2,7 @@
 
 ## Summary
 
-A build is either **development** or **shipping**. Development keeps the engine and each module as separate DLLs so hot reload can replace them. Shipping links one program for the desktop, a browser or a microcontroller board.
+A build is either **development** or **shipping**. Development keeps the engine and each module as separate DLLs so hot reload can replace them. Shipping links one program for Windows, Linux or macOS, for the web, or for a microcontroller board.
 
 Three further choices sit inside a build: the **Cargo profile** (optimization and linking), whether anything **draws**, and the **C# profile**. This page explains how the engine implements those choices and how each build is made. For the project-side view, see [Build configurations](../../user_guide/advanced/build_configurations.md).
 
@@ -14,10 +14,10 @@ Three further choices sit inside a build: the **Cargo profile** (optimization an
 | --- | --- |
 | Run while editing | `pill.py run <project>` |
 | Run headless | `pill.py run <project> --headless` |
-| Ship to the desktop | `pill.py build <project>` |
-| Ship to the browser | `pill.py build <project> --build-target web` |
-| Ship to a board | `pill.py build <project> --build-target embedded.<name> --features rendering` |
-| See the final cargo command | add `--print-command` (read [the caveat](#which-cargo-commands-run-underneath) first) |
+| Ship a standalone build | `pill.py build <project>` |
+| Ship a web build    | `pill.py build <project> --build-target web` |
+| Ship an embedded build | `pill.py build <project> --build-target embedded.<name> --features rendering` |
+| See every command a run or build would execute | add `--print-command` |
 
 ## The vocabulary
 
@@ -33,7 +33,7 @@ Three further choices sit inside a build: the **Cargo profile** (optimization an
 | --- | --- | --- |
 | Mode | `pill_standalone` features `development` / `shipping` | whether the development host or the generated shipping bundle provides the project |
 | Cargo profile | `cargo --profile` (`pill.py build --rust-profile`) | optimization; the `release` profiles also mean static linking and fat LTO |
-| Drawing | the `rendering` feature | whether a renderer draws: on a window on the desktop, on the display on a board |
+| Drawing | the `rendering` feature | whether a renderer draws: in a window, or on the display on a board             |
 | C# profile | `--csharp-profile`, or `host.csharp_profile` in development | whether the C# project and runtime are built optimized: `debug` (the development default) or `release` (the shipping default) |
 
 ## Why are there two modes?
@@ -75,59 +75,38 @@ A development executable also needs the Rust standard library as a shared librar
 
 ## How does shipping mode build a project?
 
-The shipping build turns the project's settings into a crate, then builds one statically linked program from it.
+The shipping build turns the project's settings into a crate, then builds one statically linked program from it. Every target shares these steps, which `python devops/tools/pill.py build` runs through `devops/core/build.py`, or `devops/core/web.py` for a web build:
 
-`python devops/tools/pill.py build` runs these steps (`devops/core/build.py`):
+1. **Bake the settings.** `pill_settings baked` resolves the project's settings for the build target and writes them to `build/build_meta/resolved_settings.json`. Any problem in the resolution stops the build. See [How are the values baked?](project_settings.md#how-are-the-values-baked) in the project settings page.
+2. **Generate the shipping bundle.** `devops/tools/generate_shipping_bundle.py` reads `project_settings.yaml` and writes `build/pill_shipping_bundle/`. That crate lists the project and every extension under `modules:` as normal dependencies and exposes them through the static registration contract (`StaticProject`, `StaticModule`). Cargo resolves dependencies before any build script runs, so a `build.rs` could not add dependencies from a YAML file; the generator has to run before Cargo.
+3. **Pack the assets.** The bundle's `build.rs` packs the project's `res`, plus every linked module's `res`, with `pill_assets::write_asset_pack_with_roots`. The project's file wins when two have the same name. The project's `res/editor/` folder is left out, so the editor's own files never ship; a module's `res` is packed whole. The bundle embeds the pack as `StaticProject::asset_pack`, and the player mounts it in the asset store. A web build keeps the pack beside the page instead; see [Why are the assets beside the page instead of inside the module?](targets/web_target.md#why-are-the-assets-beside-the-page-instead-of-inside-the-module).
+4. **Build with `RUSTFLAGS` replaced.** This removes the workspace's `-C prefer-dynamic` (see [Why are there two modes?](#why-are-there-two-modes)). Cargo merges config arrays, so the environment variable is the only switch that works; that is why this is a script and not a Cargo alias. A standalone build on Windows with the MSVC toolchain sets it to `-C target-feature=+crt-static`, which links the C runtime into the program too. Every other build sets it empty.
+5. **Copy the output** to a new folder, `<project>/build/<timestamp>/`, or to the fixed folder `PILL_ARTIFACTS_DIR` names.
 
-1. **Replace `RUSTFLAGS`.** This removes the workspace's `-C prefer-dynamic` (see [Why are there two modes?](#why-are-there-two-modes)). Cargo merges config arrays, so the environment variable is the only switch that works; that is why this is a script and not a Cargo alias. A desktop build on Windows with the MSVC toolchain sets it to `-C target-feature=+crt-static`, which links the C runtime into the program too. Every other build sets it empty.
-2. **Run the capability check,** when the build has a board. It compares the project with the board's render profile and stops the build if the board cannot draw something the project uses. See [What does the capability check do?](../rendering/renderers_split.md#what-does-the-capability-check-do).
-3. **Bake the settings.** `pill_settings baked` resolves the project's settings for the build target and writes them to `build/build_meta/resolved_settings.json`. Any problem in the resolution stops the build. See [How are the values baked?](project_settings.md#how-are-the-values-baked) in the project settings page.
-4. **Generate the shipping bundle.** `devops/tools/generate_shipping_bundle.py` reads `project_settings.yaml` and writes `build/pill_shipping_bundle/`. That crate lists the project and every extension under `modules:` as normal dependencies and exposes them through the static registration contract (`StaticProject`, `StaticModule`). Cargo resolves dependencies before any build script runs, so a `build.rs` could not add dependencies from a YAML file; the generator has to run before Cargo.
-5. **Pack the assets.** The bundle's `build.rs` packs the project's `res`, plus every linked module's `res`, with `pill_assets::write_asset_pack_with_roots`. The project's file wins when two have the same name. The project's `res/editor/` folder is left out, so the editor's own files never ship; a module's `res` is packed whole. The bundle embeds the pack as `StaticProject::asset_pack`, and the player mounts it in the asset store.
-6. **Build.** `cargo build --package pill_standalone --no-default-features --features shipping` in the `release` profile, or the profile given with `--rust-profile`, plus any `--features` the command line passes. The `shipping` feature links `pill_shipping_bundle` and leaves `pill_development_host` out entirely. The build adds no `rendering` feature by itself, so a windowed program needs `--features rendering`.
-7. **Copy the output.** Cargo's target folder is redirected to `<project>/build/build_meta/pill_build_data`, and the finished files are copied to `<project>/build/<timestamp>/` with a report of sizes and checksums. `PILL_ARTIFACTS_DIR` names a fixed folder instead.
+A shipped program carries the resolved settings inside its bundle; there is no host to read `project_settings.yaml` at runtime. [How does a shipped build get its values?](project_settings.md#how-does-a-shipped-build-get-its-values) shows how the build resolves them, bakes them and applies them at startup. A few values still come from the base document; [Which values does a shipped build take from somewhere else?](project_settings.md#which-values-does-a-shipped-build-take-from-somewhere-else) lists them.
+
+The generated bundle is one project's build output, not part of the repository. The committed `build/pill_shipping_bundle` is a stub that refuses to compile. `generate_shipping_bundle.py --restore-stub` writes the stub back, and `devops/tests/test_shipping_smoke.py` fails when a generated bundle is committed.
 
 ### Where does a shipping build run?
 
-A shipping build runs in one of three places. All three use the same bundle generator and the same player; they differ in the frontend and in what comes out.
+A shipping build runs in one of three places. All three use the same settings resolver, the same bundle generator and the same player; they differ in the frontend, the toolchain, the steps each adds, and what comes out. Each target's page lists its steps in order.
 
-|                                       | Desktop                      | Browser                                  | Board (embedded build)                                      |
+|                                       | Standalone build             | Web build                                | Embedded build                                              |
 | ------------------------------------- | ---------------------------- | ---------------------------------------- | ----------------------------------------------------------- |
 | Command                               | `pill.py build`              | `pill.py build --build-target web`       | `pill.py build --build-target embedded.<name>`              |
 | Frontend                              | `pill_standalone`            | `pill_web`, inside `build/pill_web_app`  | `pill_embedded`                                             |
 | Cargo workspace                       | `modules/`                   | its own, in `build/pill_web_app`         | its own, in `modules/frontends/pill_embedded`               |
+| Toolchain                             | the installed one            | the installed one, with the `wasm32-unknown-unknown` target and `wasm-pack` | the espup `esp` toolchain, against ESP-IDF 5.1.3 |
 | Default Cargo profile                 | `release`                    | optimized; `pill.py run --web` builds unoptimized | `release-embedded`                                 |
+| Steps of its own                      | the C# side, for a C# project | `wasm-pack`, which runs cargo, `wasm-bindgen` and `wasm-opt` | the capability check, the board's ESP-IDF settings and the size check |
 | Output                                | an executable                | a `.wasm` module and its page            | an `.elf` image, its bootloader and its partition table    |
 | Asset pack                            | inside the executable        | beside the page, downloaded separately   | inside the image                                            |
 | C# projects                           | yes                          | no                                       | no                                                          |
-
-A shipped program carries the resolved settings inside its bundle; there is no host to read `project_settings.yaml` at runtime. [How does a shipped build get its values?](project_settings.md#how-does-a-shipped-build-get-its-values) shows how the build resolves them, bakes them and applies them at startup. A few values still come from the base document; [Which values does a shipped build take from somewhere else?](project_settings.md#which-values-does-a-shipped-build-take-from-somewhere-else) lists them.
-
-**C# projects** take extra steps. The generator writes a bundle whose `project_backend()` returns the C# bridge's backend instead of a Rust dependency, and the script builds the managed code before Cargo runs. The two forms - framework-dependent CoreCLR and `--csharp-aot` NativeAOT - and the files each ships are in [What does a C# project add?](targets/standalone_target.md#what-does-a-c-project-add). `--csharp-profile debug` builds the managed code in `Debug` instead of `Release`, and the generator's `--csharp-configuration Debug` points the bundle at `bin/Debug/`.
-
-The generated bundle is one project's build output, not part of the repository. The committed `build/pill_shipping_bundle` is a stub that refuses to compile. `generate_shipping_bundle.py --restore-stub` writes the stub back, and `devops/tests/test_shipping_smoke.py` fails when a generated bundle is committed.
-
-## How does the browser build differ?
-
-The browser build is shipping mode for `wasm32-unknown-unknown`, built outside the engine workspace. `generate_shipping_bundle.py --web` writes an app crate, `build/pill_web_app`, with a `[workspace]` of its own, and `wasm-pack` builds it from its own folder, so the workspace's `-C prefer-dynamic` never applies.
-
-Two things differ from a desktop build besides the frontend. The asset pack sits beside the page instead of inside the module, because a browser downloads the whole module before it runs any of it. And there are two commands: `pill.py build --build-target web` makes an optimized page that carries the `web` overlay, and `pill.py run --web` makes an unoptimized one that carries the base settings, as a development run would.
-
-[Browser builds](targets/web_target.md) describes the steps, the output folder, how the module is kept small, and the limits.
-
-## How does an embedded build differ?
-
-An embedded build is the shipping pipeline aimed at a microcontroller board. It uses the same settings resolver, the same bundle generator and the same player as a desktop build. It builds a different frontend, `pill_embedded`, with the espup `esp` toolchain against the ESP-IDF SDK, and it produces an image to flash instead of an executable.
-
-`pill.py build` makes one when `--build-target` names the `embedded` frontend, usually as `embedded.<name>`, and the build target's `device.board` picks the board. `pill_embedded` is a Cargo workspace of its own, which `modules/` excludes, because its SDK crate cannot be resolved by a host build.
-
-On a board, `--features rendering` turns on two features with that name. The project's own feature builds its drawing code and registers the display. `pill_embedded`'s feature attaches the renderer to that display and hands it every finished picture. Without the flag, the image runs headless and only logs.
-
-[Embedded builds](targets/embedded_target.md) describes the steps, how each one differs from a desktop build, the board folders, what runs on the board, flashing and the size check.
+| Described in                          | [Standalone builds](targets/standalone_target.md) | [Web builds](targets/web_target.md) | [Embedded builds](targets/embedded_target.md) |
 
 ## Which cargo commands run underneath?
 
-`devops/tools/pill.py` is only the command line. `devops/core/cli.py` reads the line, refuses the combinations it does not run, and hands the rest to `devops/core/run.py`, `build.py` or `web.py`. Each of those ends in one cargo command, or one `wasm-pack` command for the browser, after a few steps of its own.
+`devops/tools/pill.py` is only the command line. `devops/core/cli.py` reads the line, refuses the combinations it does not run, and hands the rest to `devops/core/run.py`, `build.py` or `web.py`. Each of those ends in one cargo command, or one `wasm-pack` command for a web build, after a few steps of its own.
 
 **Placeholders.** `<project>` is the project folder, `<repository>` is the repository root, `<output folder>` is the build's output folder, `<runtime id>` is the build machine's .NET runtime id (for example `win-x64`), and `<drive>:\p` is the embedded build's Cargo target folder (set `PILL_EMBEDDED_TARGET_DIR` to change it).
 
@@ -139,7 +118,7 @@ These blocks are pseudocommands, not shell scripts: environment assignments are 
 | `build` | `devops/core/build.py` | `modules/`, or the web/embedded workspace |
 | `settings` | `devops/core/settings_tool.py` | n/a |
 
-`--print-command` prints that final command and stops. It leaves out the folder, the environment variables and every step before it, so a printed `cargo build` line does not make a shipping program by itself. A browser build also prints a wrong `wasm-pack` line. The full sequences are below.
+`--print-command` prints every command in order and stops. Each step shows the folder it runs in, the environment variables it adds and the command itself, so the settings bake, the capability check and the bundle generator are visible before the cargo line. A web build prints its real `wasm-pack` line, with `--target web` and `--out-dir`, and the browser workspace's environment. The sequences are below.
 
 ### A development run
 
@@ -153,7 +132,7 @@ cargo run -p pill_standalone --features rendering
 
 `--headless`, or a project that enables no renderer, drops `--features rendering`. `--editor` names `pill_editor` instead of `pill_standalone`. The rest is the host's own work: it writes the module wrappers and builds them with its own `cargo build`, as [How does development mode build a project?](#how-does-development-mode-build-a-project) describes.
 
-### A desktop shipping build
+### A standalone build
 
 `build.py` runs these commands in order:
 
@@ -176,7 +155,7 @@ dotnet build <project>.csproj -c Release -p:PillEngineRoot=<repository>/modules/
 cargo build --offline --release --package pill_standalone --no-default-features --features shipping
 ```
 
-Step 4 needs `RUSTFLAGS` replaced; [Why are there two modes?](#why-are-there-two-modes) explains the conflict. A desktop build names no board, so no capability check runs and the generator is given no resolved plan. After cargo, the build copies the output and writes the license notices with `cargo-about` when it is installed. With `--analyze-size` it then prints the executable's size report: its PE sections, and the per-crate and per-function breakdown of `cargo bloat` when `cargo-bloat` is installed.
+Step 4 needs `RUSTFLAGS` replaced; [Why are there two modes?](#why-are-there-two-modes) explains the conflict. A standalone build names no board, so no capability check runs and the generator is given no resolved plan. After cargo, the build copies the output and writes the license notices with `cargo-about` when it is installed. With `--analyze-size` it then prints the executable's size report: its PE sections, and the per-crate and per-function breakdown of `cargo bloat` when `cargo-bloat` is installed.
 
 With `--csharp-aot`, step 3 becomes:
 
@@ -188,7 +167,7 @@ The runtime id is the build machine's, such as `win-x64` or `linux-x64`. `Enable
 
 ### An embedded build
 
-An embedded build first asks `pill_settings resolve --json` what the build is: its board, triple and chip, and the target's flash use limit. A target that names no board is refused here. Then it runs the capability check (only a build with a board runs it), bakes the settings and generates the bundle, as a desktop build does. Right before cargo, it writes the board's combined ESP-IDF settings. The capability check is:
+An embedded build first asks `pill_settings resolve --json` what the build is: its board, triple and chip, and the target's flash use limit. A target that names no board is refused here. Then it runs the capability check (only a build with a board runs it), bakes the settings and generates the bundle, as a standalone build does. Right before cargo, it writes the board's combined ESP-IDF settings. The capability check is:
 
 ```text
 cargo run --quiet --manifest-path modules/extensions/rendering/pill_software_renderer/modules/runtime/shader_translator/Cargo.toml --package pill_shader_translator --bin pill_shader_check -- check --project <project> --target embedded.c6 --plan build/build_meta/resolved_plan.json
@@ -209,7 +188,7 @@ cargo +esp build --offline --profile release-embedded --package pill_embedded --
 
 The board's `board.yaml` supplies `MCU` and the `--target` triple. `--features rendering` on the `pill.py` line adds `--features rendering` here.
 
-### A browser build
+### A web build
 
 `web.py` bakes the settings and generates the bundle with `--web`, which also writes the web app crate. Then it runs `wasm-pack` from `build/pill_web_app/`:
 
@@ -240,7 +219,7 @@ wasm-pack build --target web --no-typescript --no-pack --out-dir <output folder>
 | `--no-wasm-opt`                   | `wasm-pack --no-opt`                                                                                   |
 | `--analyze-size`                  | no change to the build; afterwards the executable's PE sections, then `cargo bloat` with the build's own `RUSTFLAGS` |
 | `--local_project_settings`        | no change to cargo; `--local` for `pill_settings`, and the local file for the generator                |
-| `--print-command`                 | prints the final command instead of running anything                                                   |
+| `--print-command`                 | prints every command, its folder and its environment instead of running anything                       |
 | `--target`                        | refused before anything runs                                                                           |
 
 ## What is a build target?
@@ -264,14 +243,14 @@ The diagram shows which part of the build reads which keys:
    │
    ├─ the resolved settings ─────► shipping bundle ─────► on the board: the player applies them at start
    │
-   └─ the resolved profile ──────► shipping bundle ─────► on the board: the player applies it
+   ├─ the resolved profile ──────► shipping bundle ─────► on the board: the renderer applies it
+   │
+   └─ the resolved plan ─────────► shipping bundle ─────► on the board: the renderer draws each material at its tier
 ```
 
-## How are a board's settings chosen?
+A target's `device.board` names a folder under `modules/frontends/pill_embedded/res/board_configs/`, which supplies the board's triple, chip, ESP-IDF settings, flash layout and render profile. [How are a board's settings chosen?](targets/embedded_target.md#how-are-a-board-s-settings-chosen) in the embedded builds page lists the four files, the boards, and how to add one.
 
-A build target's `device.board` names a folder under `modules/frontends/pill_embedded/res/board_configs/`. [How are a board's settings chosen?](targets/embedded_target.md#how-are-a-board-s-settings-chosen) in the embedded builds page lists the four files, the boards, and how to add one.
-
-## What do the render profile and the capability check do?
+### What do the render profile and the capability check do?
 
 A **render profile** describes what one board's software renderer may draw. Only the board's file may state a **capability**; a project or a build target may change only the **choices**. The **capability check**, `pill_shader_check`, compares what the project draws with that profile before the bundle is generated, takes the allowed fallbacks with a warning, and stops the build at anything else.
 
@@ -293,7 +272,7 @@ Each impossible combination is refused at the earliest point that can see it, so
 | `cargo build --release` in the workspace                            | `rustc`                                                           | `-C prefer-dynamic` and `lto = "fat"` cannot be combined on Windows |
 | a committed shipping bundle                                         | the stub and `test_shipping_smoke.py`                             | the stub does not compile; the test refuses a generated bundle      |
 | the `espidf` feature without an ESP-IDF target triple, or the reverse | `pill_embedded/build.rs`                                        | `panic!` naming both                                                |
-| a C# project in a browser or embedded build, or `--csharp-aot` in an embedded build | `pill.py` (`devops/core/cli.py`, `devops/core/build.py`) | refused before cargo runs                                 |
+| a C# project in a web or embedded build, or `--csharp-aot` in an embedded build | `pill.py` (`devops/core/cli.py`, `devops/core/build.py`) | refused before cargo runs                                 |
 | `pill.py build --editor`                                            | `devops/core/cli.py`                                              | refused: the editor is never shipped                                |
 | a flag the command does not read, such as `run --build-target` or `run --web --headless` | `devops/core/cli.py`                   | refused, naming the command that reads it                           |
 | an `embedded` build target that names no board                     | `devops/core/build.py`                                            | refused before anything is generated: there is no triple to build for |
@@ -319,13 +298,9 @@ On a board there is no window. There, `rendering` makes the player attach the re
 
 ### Which renderer does a build use?
 
-A build uses the project's renderer, on every platform. A build never swaps one renderer for another.
+The project's renderer, on every platform. A build never swaps one renderer for another, and it picks the renderer by the same rules as a development run: [How does Pill pick the renderer?](../rendering/renderers_split.md#how-does-pill-pick-the-renderer) lists them, and [Which renderer may a board use?](../rendering/renderers_split.md#which-renderer-may-a-board-use) explains why an embedded build refuses `pill_renderer`.
 
-The project's renderer is the one `host.renderer` names in `project_settings.yaml`. When `host.renderer` is empty, it is the enabled module whose manifest names a data crate (`renderer_data` under `[package.metadata.pill]`); the bundle generator refuses two such modules. `host.renderer: none` turns rendering off.
-
-A renderer says which platforms it serves with a `renderer_target` tag in its manifest. `pill_software_renderer` declares `renderer_target = 'cfg(target_os = "espidf")'`, and `pill_renderer` declares none. The bundle generator refuses an embedded build whose renderer is not tagged for `espidf`.
-
-> **Example:** a project enables `pill_renderer`. A desktop shipping build of it links `pill_renderer`. An embedded build of the same project stops before cargo runs: the generator reports that `pill_renderer` is not written for the device. To build for a board, the project enables `pill_software_renderer` in the main part of its file, as `examples/cube_esp32/cube_esp32_rust` does. A build target cannot switch the renderer, because the generator reads the module list from the main part of the file.
+A build target cannot switch the renderer. The bundle generator reads the module list from the main part of `project_settings.yaml`, so a build cannot ask for a renderer its project does not load. To build for a board, the project enables `pill_software_renderer` in the main part of its file, as `examples/cube_esp32/cube_esp32_rust` does.
 
 ## How is the C# code configured?
 
@@ -333,30 +308,19 @@ The C# profile is `debug` or `release`, and each names an MSBuild configuration:
 
 The development host reads the profile once at startup, from the host setting `host.csharp_profile`. It defaults to `debug`, so a development run keeps local variables visible to a managed debugger, and `PILL_WAIT_FOR_MANAGED_DEBUGGER=1` pauses the runtime until one attaches. `pill.py run --csharp-profile release` passes `PILL__HOST__CSHARP_PROFILE=release`, the setting's usual environment override. Any value other than `debug` or `release` stops the host at startup with `InvalidCSharpProfile`.
 
-A shipping build does not read the setting. `build.py` builds C# in `Release` unless the command line passes `--csharp-profile debug`, and it hands the same configuration to the bundle generator (`--csharp-configuration`), which writes the matching `bin/` paths into the bundle.
+A shipping build does not read the setting. The generator writes a bundle whose `project_backend()` returns the C# bridge's backend instead of a Rust dependency, and `build.py` builds the managed code before Cargo runs: in `Release`, unless the command line passes `--csharp-profile debug`. It hands the same configuration to the bundle generator (`--csharp-configuration`), which writes the matching `bin/` paths into the bundle, such as `bin/Debug/` for `debug`. The two forms a shipped C# project takes, framework-dependent CoreCLR and `--csharp-aot` NativeAOT, and the files each one ships are in [What does a C# project add?](targets/standalone_target.md#what-does-a-c-project-add).
 
-## Limits and known issues
-
-### Limits
+## Exceptions and limitations
 
 - **Optimized development builds need their own Cargo profile.** `release` cannot host hot reload, because its `lto = "fat"` refuses `-C prefer-dynamic`. `development-optimized` inherits from `dev` and only raises `opt-level` to 3. The host builds its modules in its own Cargo profile, so they follow automatically.
 - **The editor exists only in development mode.** `pill_editor` and `pill_web_editor` are development frontends. No shipping build compiles them, and only an editor builds an extension's `*_editor` crate.
-- **The C# runtime is not available in the browser or on a board.** Both support Rust projects only.
 - **A host started by the dioxus CLI passes a target triple.** `dx` always builds with `--target <host triple>`, and Cargo folds the target into each crate's metadata hash. The host records the triple at compile time (`PILL_HOST_TARGET_TRIPLE`) and passes the same `--target` to its module builds, so the symbol names still match.
 - **Changing a choice rebuilds the engine.** The Cargo profile and the engine features are part of every crate's metadata hash, so switching between, for example, a `profiling` and a plain host, or between `debug` and `development-optimized`, compiles the engine again.
-- **The renderer is the module list's answer.** The renderer a build links is the module the project enables (or the one `host.renderer` names), so a build cannot ask for a renderer its project does not load. The `renderer_target` tag only says which platforms a renderer serves: an embedded build whose renderer is not tagged for `espidf` is refused.
-- **A board's file still has to describe the board it sits in.** Each folder holds one board's values, so a board and its numbers cannot be paired wrongly by a project; what a file says is still a claim about the hardware, and only a run on that board settles it.
 - **A misspelled build name is refused.** `--build-target embedded.c7` asks the resolver about a build the project does not declare, and the build stops with a message naming it rather than passing the name to cargo.
 - **The editor does not run the capability check.** Only a build and the tests run `pill_shader_check`, so a project the board cannot draw is found when the embedded build starts.
-- **The development host reads the builds but does not apply their values.** It reads `build_target_overrides:` and logs each build and what it sets at startup. A desktop run uses the base settings.
-- **One resolver, with exceptions.** The development host links the settings model in `pill_engine_core` directly, and `pill.py build`, the bundle generator and the capability check reach the same code through the `pill_settings` tool. A shipped build does not resolve anything itself: it applies the resolution its build baked. The exceptions are the keys the bundle generator still reads from the base part of `project_settings.yaml` itself: the module list, the renderer's build options, `host.logging` and `engine.debug_draw`, `engine.frame_breakdown` and `engine.startup_scene`. A build target cannot change them.
-- **Each board has its own limits.** The ESP32-S3 needs a pinned toolchain, an image must fit its board's app partition, and an `embedded` build target must name a board. [Exceptions and limitations](targets/embedded_target.md#exceptions-and-limitations) in the embedded builds page lists them.
+- **A board's file still has to describe the board it sits in.** Each folder holds one board's values, so a board and its numbers cannot be paired wrongly by a project; what a file says is still a claim about the hardware, and only a run on that board settles it.
 
-### Known issues
-
-- **The board follows the render profile, not the resolved plan.** The bundle embeds the plan, but nothing on the board reads it: the software renderer's `set_plan` is called only by tests. The board recomputes each material's shading tier from the render profile alone, and the result can differ from what the check reported. For example, with the C6 board the check plans a material that asks for per-pixel shading at Gouraud, but the board draws it flat, because the renderer's tier is the board's default, flat. Today the plan only decides which project shaders are compiled into the image.
-- **`max_resolution` only affects the capability check.** The display's real size comes from the project's display driver, and nothing on the board reads `max_resolution`.
-- **`--print-command` shows only the last command, and its browser line is wrong.** It leaves out the folder, the environment and the steps before cargo; [Which cargo commands run underneath?](#which-cargo-commands-run-underneath) has the full sequences. For a browser build it prints the generator's command and a wrong `wasm-pack` line: `wasm-pack build --release <output folder>`, which names the output folder as the crate and leaves out `--target web` and `--out-dir`.
+The limits of one target are on its own page: [Standalone builds](targets/standalone_target.md#exceptions-and-limitations), [Web builds](targets/web_target.md#exceptions-and-limitations) and [Embedded builds](targets/embedded_target.md#exceptions-and-limitations). The settings' limits, including the keys a shipped build reads outside the resolver, are in [Exceptions and limitations](project_settings.md#exceptions-and-limitations) of the project settings page, and [Which layers does a build read?](project_settings.md#which-layers-does-a-build-read) explains why a development run uses the base settings and never a build target's.
 
 ## Where is this in the code?
 
@@ -372,22 +336,15 @@ A shipping build does not read the setting. `build.py` builds C# in `Release` un
 - `modules/hosting/pill_settings/src/resolve.rs` - the one resolution: the project, its build, the board's file and the profile the bundle carries.
 - `devops/tools/pill.py` and `devops/core/cli.py` - the `run`, `build` and `settings` commands, every flag, and the combinations the command line refuses.
 - `devops/core/run.py` - the `cargo run` behind `pill.py run`.
-- `modules/csharp/Pill.CSharp.props` - `EnablePillAot` and what it turns on.
-- `modules/csharp/pill_csharp_bridge/src/backend.rs` - the CoreCLR and NativeAOT backends, and `shipped_or_baked`, which finds the C# files beside the executable.
 - `devops/core/build.py` - the shipping build behind `pill.py build`: the board settings, the capability check call, the baked settings, the C# profile, the size check and the copied files.
 - `devops/tools/generate_shipping_bundle.py` - the shipping bundle, the renderer check for embedded builds, the carried render profile, the C# `bin/` paths and the web app crate.
-- `devops/core/web.py` - the browser build behind `pill.py build --build-target web` and `pill.py run --web`.
+- `devops/core/web.py` - the web build behind `pill.py build --build-target web` and `pill.py run --web`.
 - `devops/core/settings_tool.py` - the one way a script reaches the resolver: `resolve`, `baked` and `profile`.
+- `modules/csharp/Pill.CSharp.props` - `EnablePillAot` and what it turns on.
+- `modules/csharp/pill_csharp_bridge/src/backend.rs` - the CoreCLR and NativeAOT backends, and `shipped_or_baked`, which finds the C# files beside the executable.
 - `modules/hosting/pill_player/src/settings.rs` - applying a shipped build's baked settings once its modules have registered.
-- `modules/frontends/pill_embedded/Cargo.toml` - the embedded frontend's own workspace, its `espidf` and `rendering` features, and the `release-embedded` profile.
-- `modules/frontends/pill_embedded/build.rs` - the check that the `espidf` feature and the target triple agree.
-- `modules/frontends/pill_embedded/src/lib.rs` and `src/bin/espidf_target.rs` - the shared embedded run and the ESP-IDF entry point.
-- `modules/frontends/pill_embedded/res/board_configs/` - one folder per board: its `sdk_config`, its layout, its `board.yaml` and its `pill_software_renderer.yaml`.
-- `modules/extensions/rendering/pill_software_renderer/modules/runtime/profile/src/lib.rs` - `pill_software_renderer_profile`: `RenderProfile`, `Fallback`, `UnsupportedPolicy` and the check's decision.
+- `modules/extensions/rendering/pill_software_renderer/modules/runtime/core/src/renderer.rs` - `set_build_profile` and `set_build_plan`, how a shipped build hands the renderer its profile and plan, and the `max_resolution` cap on the display.
 - `modules/extensions/rendering/pill_software_renderer/modules/runtime/core/src/settings.rs` - the renderer's own settings, which every board file and project writes.
-- `modules/extensions/rendering/pill_software_renderer/modules/runtime/shader_translator/src/check.rs` and `src/main.rs` - `pill_shader_check`: the scan of the project and the command.
-- `modules/hosting/pill_player/src/static_project.rs` - `StaticRenderProfile`, how the bundle carries the render profile.
-- `modules/hosting/pill_player/src/display_rendering.rs` - applying the render profile when the renderer attaches to the display.
-- `examples/cube_esp32/` - a project with one build per board, and the steps to set up ESP-IDF and flash a board.
 - [Build configurations (user guide)](../../user_guide/advanced/build_configurations.md) - how to pick and run a build configuration.
 - [Project settings inside the engine](project_settings.md) - build targets, the settings resolution and the values a shipped build bakes.
+- Each target's page lists its own code: [Standalone builds](targets/standalone_target.md#where-is-this-in-the-code), [Web builds](targets/web_target.md#where-is-this-in-the-code) and [Embedded builds](targets/embedded_target.md#configuration). The render profile and the capability check are in [Where does each part live?](../rendering/renderers_split.md#where-does-each-part-live).

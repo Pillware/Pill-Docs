@@ -232,38 +232,6 @@ pages:
       - modules/hosting/pill_development_host/src/config.rs
       - modules/hosting/pill_development_host/src/extension.rs
     verified_at: null
-  engine_guide/levels/frontends/frontends.md:
-    covers:
-      - modules/editor/pill_editor
-      - modules/frontends/pill_embedded/Cargo.toml
-      - modules/frontends/pill_embedded/res/board_configs
-      - modules/frontends/pill_embedded/src/bin/espidf_target.rs
-      - modules/frontends/pill_embedded/src/lib.rs
-      - modules/frontends/pill_input
-      - modules/frontends/pill_standalone/src/headless_standalone.rs
-      - modules/frontends/pill_standalone/src/main.rs
-      - modules/frontends/pill_standalone/src/posture.rs
-      - modules/frontends/pill_web/src/lib.rs
-      - modules/hosting/pill_player/src/runtime.rs
-    verified_at: null
-  engine_guide/levels/frontends/pill_standalone.md:
-    covers:
-      - devops/core/build.py
-      - devops/core/run.py
-      - modules/.cargo/config.toml
-      - modules/frontends/build_support/stage_std_dylib.rs
-      - modules/frontends/pill_standalone
-      - modules/frontends/pill_standalone/Cargo.toml
-      - modules/frontends/pill_standalone/build.rs
-    verified_at: null
-  engine_guide/levels/frontends/pill_web.md:
-    covers:
-      - devops/core/web.py
-      - devops/tests/test_web_smoke.py
-      - devops/tools/generate_shipping_bundle.py
-      - devops/tools/web/index.html
-      - modules/frontends/pill_web
-    verified_at: null
   engine_guide/levels/hosting/hosting.md:
     covers:
       - modules/hosting/pill_development_host/src/config.rs
@@ -548,6 +516,20 @@ pages:
       - modules/hosting/pill_player/src/display_rendering.rs
       - modules/hosting/pill_settings/src/resolve.rs
       - modules/rendering/pill_renderer_api/src/display_output.rs
+    verified_at: null
+  engine_guide/configurations/targets/frontends.md:
+    covers:
+      - devops/core/run.py
+      - modules/editor/pill_editor
+      - modules/frontends/build_support/stage_std_dylib.rs
+      - modules/frontends/pill_embedded/Cargo.toml
+      - modules/frontends/pill_embedded/res/board_configs
+      - modules/frontends/pill_embedded/src/bin/espidf_target.rs
+      - modules/frontends/pill_embedded/src/lib.rs
+      - modules/frontends/pill_input
+      - modules/frontends/pill_standalone
+      - modules/frontends/pill_web
+      - modules/hosting/pill_player/src/runtime.rs
     verified_at: null
   engine_guide/configurations/targets/standalone_target.md:
     covers:

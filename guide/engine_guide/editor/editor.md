@@ -93,7 +93,7 @@ python devops/ci_cd/verify.py --only editor
 
 ## How do I run the editor in the browser?
 
-Build the browser editor with `pill.py run --web --editor`, which writes the page into the project's `build/web`, and serve that folder.
+Build the web editor with `pill.py run --web --editor`, which writes the page into the project's `build/web`, and serve that folder.
 
 ```powershell
 python devops/tools/pill.py run examples/local/project_rs --web --editor
@@ -110,14 +110,14 @@ python -m http.server 8000 -d examples/local/project_rs/build/web
 
 `pill.py build --build-target web` refuses `--editor`: the editor is a development posture, not a shipped artifact.
 
-The browser frontend is `pill_web_editor`. It compiles the egui shell into the wasm module and draws it on a transparent canvas over the scene's canvas. The page's `window.pillEditor.command("<line>")` is its scripted channel, with the same command grammar as the native `PILL_EDITOR_TEST_COMMANDS` file.
+The web frontend is `pill_web_editor`. It compiles the egui shell into the wasm module and draws it on a transparent canvas over the scene's canvas. The page's `window.pillEditor.command("<line>")` is its scripted channel, with the same command grammar as the native `PILL_EDITOR_TEST_COMMANDS` file.
 
 ## Where is this in the code?
 
 - `modules/editor/pill_editor/` - the native editor executable.
 - `modules/editor/pill_editor_core/` - the editor's shared core, used by every editor frontend and the shell module.
 - `modules/editor/pill_editor_shell/` - the egui shell module.
-- `modules/editor/pill_web_editor/` - the browser editor frontend.
+- `modules/editor/pill_web_editor/` - the web editor frontend.
 - `devops/tests/test_editor_egui.py` - the end-to-end suite.
 
 ---

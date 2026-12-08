@@ -149,14 +149,14 @@ The project depends only on the data crate. It names `MeshRendererComponent` and
 
 ## Why are there two renderers?
 
-Because some targets have a graphics card and some do not. A desktop or a browser draws with the GPU. A microcontroller board has no GPU at all, so it draws on the processor into a small display.
+Because some targets have a graphics card and some do not. A program on Windows, Linux or macOS, or a web page, draws with the GPU. A microcontroller board has no GPU at all, so it draws on the processor into a small display.
 
 Both renderers implement the same renderer contract and read the same render frame, so the same project draws on both. A project enables exactly one of them.
 
 | Question                    | GPU renderer (`pill_renderer`)                  | Software renderer (`pill_software_renderer`)                   |
 | --------------------------- | ----------------------------------------------- | -------------------------------------------------------------- |
 | Draws with                  | the graphics card, through wgpu                 | the processor, one triangle at a time                          |
-| Runs on                     | the desktop and the browser                     | an ESP32 board, and the desktop as a preview of the board      |
+| Runs on                     | Windows, Linux, macOS and the web               | an ESP32 board, and a window as a preview of the board         |
 | Draws into                  | a window or a browser canvas                    | an RGB565 framebuffer at the display's resolution                |
 | Runs a material's shader as | WGSL on the GPU                                 | Rust code generated from the shader, on the processor          |
 | What limits it              | what the GPU offers                             | the board's render profile: tiers, memory, kinds of pass       |

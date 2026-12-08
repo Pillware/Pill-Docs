@@ -47,7 +47,7 @@ The dependency has to run one way: a project depends on the engine, never the en
 | `modules`        | which extensions to run, in which order                      |
 | `renderer`       | which renderer this binary links, if it draws                |
 | `asset_pack`     | the project's `res` directory, embedded in the binary        |
-| `asset_pack_url` | where a browser build fetches the pack instead               |
+| `asset_pack_url` | where a web build fetches the pack instead                   |
 | `logging`        | the `logging:` settings, as text                             |
 | `debug_draw`     | whether debug drawing starts on                              |
 | `startup_scene`  | the scene to load once every component type exists           |

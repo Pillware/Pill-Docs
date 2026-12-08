@@ -74,15 +74,6 @@ export const guideSidebarItems: DefaultTheme.SidebarItem[] = [
           { "text": "Extensions", "link": "/guide/engine_guide/levels/extensions" },
           { "text": "Modules", "link": "/guide/engine_guide/levels/modules" },
           {
-            "text": "Frontends",
-            "collapsed": false,
-            "items": [
-              { "text": "Frontends", "link": "/guide/engine_guide/levels/frontends/frontends" },
-              { "text": "pill_standalone", "link": "/guide/engine_guide/levels/frontends/pill_standalone" },
-              { "text": "pill_web", "link": "/guide/engine_guide/levels/frontends/pill_web" }
-            ]
-          },
-          {
             "text": "Hosting",
             "collapsed": false,
             "items": [
@@ -163,8 +154,9 @@ export const guideSidebarItems: DefaultTheme.SidebarItem[] = [
             "text": "Targets",
             "collapsed": false,
             "items": [
-              { "text": "Desktop builds", "link": "/guide/engine_guide/configurations/targets/standalone_target" },
-              { "text": "Browser builds", "link": "/guide/engine_guide/configurations/targets/web_target" },
+              { "text": "Frontends", "link": "/guide/engine_guide/configurations/targets/frontends" },
+              { "text": "Standalone builds", "link": "/guide/engine_guide/configurations/targets/standalone_target" },
+              { "text": "Web builds", "link": "/guide/engine_guide/configurations/targets/web_target" },
               { "text": "Embedded builds", "link": "/guide/engine_guide/configurations/targets/embedded_target" }
             ]
           }

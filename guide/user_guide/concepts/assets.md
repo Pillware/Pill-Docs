@@ -45,7 +45,7 @@ let rock_mesh: Handle<Mesh> = world.load_asset::<Mesh>("meshes/rock.gltf")?;
 - The first time a file is loaded, Pill writes a `.meta` file beside it (`rock.gltf.meta`) with a unique **guid** and the file's import settings. Keep the `.meta` file with the asset, and commit it: the guid is how scenes find the asset again, even after the file is moved or renamed.
 - Standalone assets such as materials are files Pill reads and writes itself. Load them through the `AssetManager`: `assets.import_standalone::<Material>(Path::new("materials/stone.material"))?.handle`.
 - To choose the import settings a new `.meta` file starts with, import through the `AssetManager` instead: `assets.import(AssetImport::<Texture>::new("textures/grid.png", MetadataPolicy::CreateIfMissing).with_initial_settings(settings))?.handle`. `MetadataPolicy::ReadIfPresent` never writes a `.meta` file.
-- The path is resolved the same way in every build: through `res` in a checkout, through the embedded asset pack in a shipping build, and through the fetched pack in a browser build. Your code doesn't change.
+- The path is resolved the same way in every build: through `res` in a checkout, through the embedded asset pack in a shipping build, and through the fetched pack in a web build. Your code doesn't change.
 
 ## How do I create an asset in code?
 
@@ -111,7 +111,7 @@ pub struct Sound { /* ... */ }
 
 The development host watches your project's `res` folder. When you save an asset file, or its `.meta` file, the asset is imported again at the next frame boundary, and every handle to it sees the new data. Shader sources (`.hlsl`) are recompiled and applied live in the same way.
 
-Set `PILL__HOST__ASSETS_HOT_RELOADING=0` before starting the host to turn both watchers off. Shipping and browser builds never watch files.
+Set `PILL__HOST__ASSETS_HOT_RELOADING=0` before starting the host to turn both watchers off. Shipping and web builds never watch files.
 
 ## What happens to assets when the project hot-reloads?
 

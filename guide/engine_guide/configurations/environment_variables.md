@@ -11,11 +11,12 @@ Pill reads a few environment variables to find the project, override a project s
 | Running a project             | `PROJECT_PATH`, `ECS_LOG_DIR`                                                                       | everyone                           |
 | Overriding a project setting  | `PILL__<ENTRY>__<GROUP>__<KEY>`, for example `PILL__HOST__RENDERER`                                 | anyone tuning one run              |
 | Hot reload                    | `PILL__HOST__HOT_RELOADING`, `PILL__HOST__FUNCTION_HOT_PATCHING`, `PILL__HOST__ASSETS_HOT_RELOADING`, `PILL_WATCH_DEBOUNCE_MS`, `PILL_CARGO_TIMINGS` | development mode                   |
-| Rendering                     | `PILL_PRESENT_MODE`, `PILL_GPU_PROFILE`, `PILL_SLANGC`                                              | windowed runs, shader work         |
+| Rendering                     | `PILL_PRESENT_MODE`, `PILL_GPU_PROFILE`, `PILL_SLANGC`, `PILL_DISPLAY_WIDTH`, `PILL_DISPLAY_HEIGHT` | windowed runs, shader work         |
 | Editor                        | `PILL_EDITOR_*`, `LOCALAPPDATA`, `XDG_STATE_HOME`                                                    | editor work and editor tests       |
 | C# projects                   | `PILL__HOST__CSHARP_PROFILE`, `PILL_WAIT_FOR_MANAGED_DEBUGGER`, `DOTNET_ROOT`, `ECS_DOTNET_HOSTFXR`  | C# projects                        |
 | Engine tuning and debugging   | `ECS_SLICE_SIZE`, `ENGINE_ERROR_MACRO_DEBUG`, `ENGINE_ERROR_MACRO_DEBUG_DIR`                        | engine developers                  |
 | Test and diagnostic switches  | `PILL_SECOND_VIEW`, `PILL_TEST_PANEL_SLOW`, `PILL_BENCH_ENTITIES`, `PILL_WEB_BROWSER`, … | the test suites                    |
+| Builds                        | `PILL_ARTIFACTS_DIR`, `IDF_PATH`, `PILL_EMBEDDED_BOARD`, …                                           | shipping builds                    |
 | Set internally                | `ECS_CSHARP_PROJECT_*`, `PILL_HOST_*`, Cargo's own variables                                         | nobody; Pill sets them             |
 
 Log levels are not environment variables. They come from the `logging:` key in `project_settings.yaml`.
@@ -112,6 +113,7 @@ These apply to development mode: `pill_standalone` with the default `development
 | `PILL_PRESENT_MODE` | `fifo` (default), `immediate`, `mailbox` | How frames are presented. `fifo` waits for vsync. `immediate` and `mailbox` uncap the frame rate, for measuring frame times. A mode the driver does not offer, or an unknown value, falls back to `fifo` with a warning |
 | `PILL_GPU_PROFILE`  | not zero                                 | Measures each render pass on the GPU and logs the times every 120 updates. With a `profiling` build and Tracy connected, the times also appear on a `GPU` timeline in Tracy. Costs GPU time in every update |
 | `PILL_SLANGC`       | a path to `slangc`                       | The shader compiler to use. Without it, Pill uses the first `slangc` on `PATH`. A compiler inside the project's working folder is refused, so a project cannot ship its own compiler for the cook to run |
+| `PILL_DISPLAY_WIDTH`, `PILL_DISPLAY_HEIGHT` | positive whole numbers; default `240` each | The size of the display the software renderer draws when it runs off a board, such as its preview in a window. A value that is not a positive whole number is ignored. On a board the size comes from the project's `DisplayOutputSlot` instead; see [How large is the display?](../rendering/software_renderer.md#how-large-is-the-display) |
 
 ## Which variables does the editor read?
 
@@ -133,7 +135,7 @@ These only affect `pill_editor`. Most exist for the editor's test suite.
 
 | Variable                          | Accepted values                  | What it does                                                                                     |
 | --------------------------------- | -------------------------------- | ------------------------------------------------------------------------------------------------ |
-| `PILL__HOST__CSHARP_PROFILE`      | `debug` (default), `release`     | The override of the `host.csharp_profile` setting: the profile the host builds the C# project and the C# runtime in. `debug` keeps local variables visible to a debugger. Any other value stops the host at startup. `pill.py run --csharp-profile` sets it for you. A shipping build does not read it; it takes `pill.py build --csharp-profile`, which defaults to `release` |
+| `PILL__HOST__CSHARP_PROFILE`      | `debug` (default), `release`     | The override of the `host.csharp_profile` setting: the profile the development host builds the C# project and the C# runtime in. `pill.py run --csharp-profile` sets it for you, and a shipping build does not read it; [How is the C# code configured?](build_configurations.md#how-is-the-c-code-configured) explains both profiles |
 | `PILL_WAIT_FOR_MANAGED_DEBUGGER`  | any non-empty value              | Pauses the C# runtime at startup until a managed debugger attaches, for at most two minutes       |
 | `DOTNET_ROOT`                     | a folder path                    | A .NET installation to search for the hosting library (`hostfxr`)                                 |
 | `ECS_DOTNET_HOSTFXR`              | a file path                      | One exact `hostfxr` library to use. It wins over every other search, which helps when several .NET SDKs are installed |
@@ -173,14 +175,13 @@ Do not set these yourself. Pill sets them for its own use:
 
 ## Which variables are for builds and targets?
 
-The target pages own the variables that only a build reads:
+Only a build reads these, never a running program:
 
-| Variable | Page |
-| --- | --- |
-| `PILL_ARTIFACTS_DIR` | [Desktop builds](targets/standalone_target.md) |
-| `PILL_EMBEDDED_BOARD`, `PILL_EMBEDDED_TARGET_DIR`, `MCU`, `ESP_IDF_SDKCONFIG_DEFAULTS` | [Embedded builds](targets/embedded_target.md) |
-
-A browser build reads the build-only variables in [Browser builds](targets/web_target.md).
+| Variable | Read by | What it does |
+| --- | --- | --- |
+| `PILL_ARTIFACTS_DIR` | every shipping build | The folder the output is copied to, instead of a new dated one; see [How does shipping mode build a project?](build_configurations.md#how-does-shipping-mode-build-a-project) |
+| `IDF_PATH`, `ESP_IDF_PATH` | an embedded build | The ESP-IDF to build against, set by ESP-IDF's export script. The build stops at once when neither is set |
+| `PILL_EMBEDDED_BOARD`, `PILL_EMBEDDED_TARGET_DIR`, `MCU`, `ESP_IDF_SDKCONFIG_DEFAULTS` | an embedded build | The board, cargo's output folder, the chip and the ESP-IDF settings file; [Configuration](targets/embedded_target.md#configuration) in the embedded builds page describes each one |
 
 ## Where is this in the code?
 
@@ -188,6 +189,8 @@ A browser build reads the build-only variables in [Browser builds](targets/web_t
 - `modules/engine/pill_engine_core/src/settings/project.rs` - the `PILL__` name a setting's override uses, and the resolution order.
 - `modules/hosting/pill_development_host/src/watchers/shared.rs` - `PILL_WATCH_DEBOUNCE_MS`.
 - `modules/extensions/rendering/pill_renderer/modules/runtime/src/surface.rs` and `profiler.rs` - `PILL_PRESENT_MODE` and `PILL_GPU_PROFILE`.
+- `modules/extensions/rendering/pill_software_renderer/modules/runtime/core/src/renderer.rs` - `PILL_DISPLAY_WIDTH` and `PILL_DISPLAY_HEIGHT`.
+- `devops/core/build.py` and `devops/core/web.py` - `PILL_ARTIFACTS_DIR`; `build.py` also reads the embedded build's variables.
 - `modules/editor/pill_editor/src/` and `modules/editor/pill_editor_core/src/` - the `PILL_EDITOR_*` switches and the state folder.
 - `modules/csharp/pill_csharp_bridge/src/csharp_runtime.rs` and `modules/csharp/pill_csharp_runtime/src/LoaderInterop.cs` - the .NET variables.
 - `modules/engine/pill_engine_core/src/config.rs` - `ECS_SLICE_SIZE`.

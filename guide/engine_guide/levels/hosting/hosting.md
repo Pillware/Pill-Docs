@@ -47,10 +47,10 @@ Each update, it runs the project's systems, applies the changes they queued (suc
 
 It also:
 
-- **starts a statically linked project**, which is how shipping and browser builds begin. The project describes itself through a `StaticProject`, listing itself and its extensions.
+- **starts a statically linked project**, which is how shipping and web builds begin. The project describes itself through a `StaticProject`, listing itself and its extensions.
 - **attaches the renderer to a window.** The window arrives as plain handles, so the player never depends on a window library.
 - **sets up logging** for the whole process.
-- **defines `FrameDriver`**, the interface every frontend's main loop is written against (see [Frontends](../frontends/frontends.md)).
+- **defines `FrameDriver`**, the interface every frontend's main loop is written against (see [How does a frontend drive Pill?](../../configurations/targets/frontends.md#how-does-a-frontend-drive-pill)).
 
 Because the player is linked into every executable, it must stay free of anything a shipped project doesn't need. It never loads DLLs, watches files, builds code, hosts .NET, or uses `winit` or YAML.
 
@@ -115,7 +115,7 @@ The host adds the C# tooling on top: it generates the C# versions of the engine'
 
 - **The host and every module must be built the same way.** The host builds modules through generated wrapper crates and passes its own feature settings along, so they all match. See [How is the engine linked?](modules_linking_in_pill.md).
 - **The editor runs a variant of the host.** In the editor, the host also loads extensions' editor crates (named `<extension>_editor`), which a normal run never builds.
-- **The browser has no host.** A browser build always runs the player directly, like shipping mode.
+- **The browser has no host.** A web build always runs the player directly, like shipping mode.
 
 ## Configuration
 

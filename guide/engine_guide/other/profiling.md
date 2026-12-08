@@ -129,7 +129,7 @@ Plots, zone text, messages and thread names need full `profiling`. `profiling-mi
 
 ## What if there is no Tracy at all?
 
-A device image has no Tracy, and most desktop runs have no viewer attached. The
+A device image has no Tracy, and most standalone runs have no viewer attached. The
 same zones can still be measured: the scope recorder turns every zone into a
 node of one per-frame tree, written to the metrics export, and every single
 zone into a span line in a second file.

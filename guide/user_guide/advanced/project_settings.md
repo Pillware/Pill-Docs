@@ -126,7 +126,7 @@ These are the settings of the host, the engine and the editor:
 | `host.logging.timestamp`     | `""`    | How each log line writes its time: `date_time` or `time`.                                   |
 | `host.logging.source_location` | `false` | Whether each log line ends with its source file and line.                                 |
 | `engine.startup_scene`       | `""`    | The `.scene` the project starts with, as a path below `res`.                                |
-| `engine.debug_draw`          | `false` | Whether a shipping or browser build starts with debug drawing on.                           |
+| `engine.debug_draw`          | `false` | Whether a shipping or web build starts with debug drawing on.                               |
 | `engine.frame_breakdown`     | `false` | Whether the console shows, every few seconds, where each update's time went.                |
 | `editor.theme`               | `""`    | The project's editor theme, as a path below `res`.                                          |
 | `editor.focus_game_on_play`  | `true`  | Whether **Play** brings the Game tab forward.                                               |

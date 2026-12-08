@@ -570,7 +570,7 @@ fn show_up_vectors(
 
 - `DebugDraw` also draws boxes (`aabb`), circles, spheres, arrows and text labels (`label_world`, `label_screen`).
 - `DebugStyle` sets the colour, whether meshes in front hide the line (`depth_test`, on by default) and how long it stays (`lifetime`).
-- Debug drawing is always on in the development host. In a shipping or browser build it starts as `engine.debug_draw` in `project_settings.yaml` says (off when absent), and `set_enabled` switches it while the project runs.
+- Debug drawing is always on in the development host. In a shipping or web build it starts as `engine.debug_draw` in `project_settings.yaml` says (off when absent), and `set_enabled` switches it while the project runs.
 
 ## Why can't I see my object?
 

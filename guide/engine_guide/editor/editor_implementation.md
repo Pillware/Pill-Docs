@@ -303,7 +303,7 @@ Three rules decide where input goes. Each one exists so that the project and the
 
 So the editor uses **two GPU devices**: the renderer module's, which draws the scene into the child windows, and the executable's, which draws the UI overlay. They never share a texture. The desktop compositor blends the two layers.
 
-The browser editor (`pill_web_editor`) keeps the same split with two canvases: the scene on one, the UI on a transparent canvas above it. It reuses the same snapshot, commands, history and scripted grammar from `pill_editor_core`, so both editors behave the same.
+The web editor (`pill_web_editor`) keeps the same split with two canvases: the scene on one, the UI on a transparent canvas above it. It reuses the same snapshot, commands, history and scripted grammar from `pill_editor_core`, so both editors behave the same.
 
 ---
 
@@ -359,7 +359,7 @@ The **project's** data is saved where it always is: `.scene` files and assets un
 
 ## How is the editor tested?
 
-Through the **scripted channel**. With `PILL_EDITOR_TEST_COMMANDS=<file>`, the executable reads lines appended to that file in phase 8 of each frame and runs them: `tab scene`, `click x y`, `key ctrl+z`, `edit set ...`, `dump selection`, and many more. Every line is parsed by `pill_editor_core::scripted`, the one grammar both the native and the browser editor share. A `dump ...` line writes the requested state to the log, and `devops/tests/test_editor_egui.py` asserts on those lines. See [Automated tests](../devops/automated_tests.md) for how to run it.
+Through the **scripted channel**. With `PILL_EDITOR_TEST_COMMANDS=<file>`, the executable reads lines appended to that file in phase 8 of each frame and runs them: `tab scene`, `click x y`, `key ctrl+z`, `edit set ...`, `dump selection`, and many more. Every line is parsed by `pill_editor_core::scripted`, the one grammar both the native and the web editor share. A `dump ...` line writes the requested state to the log, and `devops/tests/test_editor_egui.py` asserts on those lines. See [Automated tests](../devops/automated_tests.md) for how to run it.
 
 ---
 

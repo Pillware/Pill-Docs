@@ -119,5 +119,5 @@ Some hosts cannot list their engine features one by one. The editor, a windowed 
 ## Where is linking configured?
 
 - `modules/.cargo/config.toml`: sets `-C prefer-dynamic` for every crate built from the workspace, which makes development builds link the engine dynamically.
-- `devops/core/build.py`, which `pill.py build` runs: runs shipping builds with `RUSTFLAGS` cleared, which drops `prefer-dynamic`. A plain `cargo build --release` fails.
+- `devops/core/build.py`, which `pill.py build` runs: runs shipping builds with `RUSTFLAGS` replaced, which drops `prefer-dynamic`. The new value is empty, or `-C target-feature=+crt-static` for a standalone build on Windows with the MSVC toolchain, which links the C runtime into the executable. A plain `cargo build --release` fails.
 - `modules/projects_generated/host_project_*`: the generated workspace members the host builds projects through.

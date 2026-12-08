@@ -33,7 +33,7 @@ export PROJECT_PATH="../examples/my_project"
 
 ## How do I run the editor in the browser?
 
-Build the browser version with `pill.py run --web --editor`, which writes it to your project's `build/web` folder. Then serve that folder over HTTP.
+Build the web version with `pill.py run --web --editor`, which writes it to your project's `build/web` folder. Then serve that folder over HTTP.
 
 ```powershell
 python devops/tools/pill.py run examples/my_project --web --editor
@@ -48,7 +48,7 @@ python devops/tools/pill.py run examples/my_project --web --editor
 python -m http.server 8000 -d examples/my_project/build/web
 ```
 
-Open `http://localhost:8000` in a browser that supports WebGPU. The browser version supports Rust projects only, and it has no hot reload.
+Open `http://localhost:8000` in a browser that supports WebGPU. The web version supports Rust projects only, and it has no hot reload.
 
 ## How do I edit my project's settings in the editor?
 
@@ -82,7 +82,7 @@ A name field under each frontend adds a target with nothing in it: it uses the f
 
 Every settings edit is one undo step, so `Ctrl+Z` puts the file back byte for byte.
 
-The browser version of the editor shows the same rows read-only: it has no project file to write, so every settings write verb is refused there.
+The web version of the editor shows the same rows read-only: it has no project file to write, so every settings write verb is refused there.
 
 ## Where does the editor keep its settings?
 

@@ -60,7 +60,7 @@ A modular, open-source game engine written in Rust, with projects in Rust or C# 
   <div class="feature">
     <a href="advanced/build_configurations">
       <h3>⚙️ Build configurations</h3>
-      <p>Development and shipping, Rust profiles, headless and windowed, and building for the browser.</p>
+      <p>Development and shipping, Cargo profiles, headless and windowed, and building for the browser.</p>
     </a>
   </div>
   <div class="feature">

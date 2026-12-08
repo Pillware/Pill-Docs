@@ -430,7 +430,7 @@ Each scene view and the Game view is its **own child window**, a surface the pro
 
 Where composition is not available, or with `PILL_EDITOR_NO_OVERLAY=1`, the editor falls back to drawing the UI into the window's own surface. The UI is then opaque, and a scene child window hides any UI drawn over it.
 
-The browser editor does the same with two canvases: the scene on one, and the UI on a transparent canvas above it.
+The web editor does the same with two canvases: the scene on one, and the UI on a transparent canvas above it.
 
 > **Example:** you open the File menu over the `Scene` view. The menu is drawn in the overlay, above the scene's child window. The shell also adds the menu's rectangle to `overlay_regions`, so when you click a menu item, the executable knows the click belongs to the UI and does not also pick an entity in the scene below it.
 

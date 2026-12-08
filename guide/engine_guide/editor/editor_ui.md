@@ -629,7 +629,7 @@ The scene keeps rendering behind the panel, because nothing else in the update d
 
 ---
 
-## How does the browser editor differ?
+## How does the web editor differ?
 
 `pill_web_editor` runs the same shell code against the same boundary types, so the tabs look and behave the same. What changes is everything the executable does around the pass:
 
@@ -687,7 +687,7 @@ The scene keeps rendering behind the panel, because nothing else in the update d
 | Presenting, placing the views, pop-out windows, safe mode     | `modules/editor/pill_editor/src/runner/windows.rs`                                        |
 | The overlay surface and DirectComposition                     | `modules/editor/pill_editor/src/overlay.rs`                                               |
 | Asset previews into the shell's context                       | `modules/editor/pill_editor/src/runner/assets_pipeline.rs`                                |
-| The browser editor                                            | `modules/editor/pill_web_editor/src/lib.rs`                                               |
+| The web editor                                                | `modules/editor/pill_web_editor/src/lib.rs`                                               |
 | The egui-state and colour checks                              | `devops/tests/test_coding_standards.py`                                                   |
 
 ## Which log lines show what the UI did?

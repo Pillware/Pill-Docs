@@ -440,7 +440,7 @@ cargo run --offline --quiet --manifest-path hosting/pill_settings/Cargo.toml --b
 4. **The generator narrows it to what the bundle links.** `settings_for_linked_entries` keeps the bundle's modules, its renderer and the three host entries.
 5. **The generator writes it into the bundle's `lib.rs`** as `pub mod resolved_settings { pub const JSON: &str = r#"…"#; }`.
 
-The browser build in `devops/core/web.py` bakes its settings the same way.
+The web build in `devops/core/web.py` bakes its settings the same way.
 
 ```json
 {
@@ -537,5 +537,6 @@ Related pages:
 
 - [Hosting](../levels/hosting/hosting.md#configuration) - the host's own configuration.
 - [Resources](../concepts/resources.md#manager-resource) - the manager side of a module's settings.
-- [Build configurations](build_configurations.md) - boards, render profiles and the capability check.
+- [Build configurations](build_configurations.md) - the two modes, the shipping pipeline every target shares, and build targets.
+- [Embedded builds](targets/embedded_target.md#how-are-a-board-s-settings-chosen) - the board folders and how a board's settings are chosen.
 - [Environment variables](environment_variables.md) - every variable Pill reads, including `PILL__`.
