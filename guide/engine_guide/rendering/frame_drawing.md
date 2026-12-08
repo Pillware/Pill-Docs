@@ -135,7 +135,7 @@ The primary surface and the other surfaces follow different rules.
 - **Every other surface** draws only through the camera its binding names.
 - **A surface with no camera this update is left out** of `surface_views`, and the renderer does not draw it. If no surface has a camera, the renderer skips the whole update and the window keeps its last picture. That is a normal outcome, not an error.
 
-The surfaces bound to a camera given as plain data, rather than to a camera entity, are the editor's own views. They become the frame's `editor_views`, and only they get the editor's drawing: the grid, the gizmo and the selection outlines. [Surfaces and overlays](surfaces_and_overlays.md#how-is-a-camera-bound-to-a-surface) explains bindings in full.
+The surfaces bound to a camera given as plain data, rather than to a camera entity, are the editor's own views. They become the frame's `editor_views`, and only they get the editor's drawing: the grid, the gizmo and the selection outlines. [Surfaces and overlays](surfaces_and_overlays.md#what-makes-a-surface-an-editor-view) explains editor views, and [How is a camera bound to a surface?](surfaces_and_overlays.md#how-is-a-camera-bound-to-a-surface) explains bindings in full.
 
 ### How are lights packed?
 
@@ -144,11 +144,24 @@ Into the **light block**: a fixed-size value every lit shader reads, filled from
 - **Directional lights**: the first four, in entity order. Each one gets its colour, its intensity, whether it casts shadows, and the direction from a surface toward the light.
 - **Ambient lights**: all of them, added together into one colour.
 
+The block's fields:
+
+| Field              | What it holds                                                              |
+| ------------------ | -------------------------------------------------------------------------- |
+| `directional[4]`   | per light: the direction toward the light, intensity, colour, `casts_shadows` |
+| `ambient`          | the summed ambient colour and intensity                                    |
+| `counts`           | how many of the four directional lights are live                           |
+
 A directional light shines along its entity's forward axis, which is `-Z` turned by the entity's rotation. Shading needs the direction toward the light, so the block stores the entity's `+Z` axis. A rotation that is not finite, or has no length, reads as no rotation at all.
 
 A scene with more than four directional lights keeps the first four. The rest are ignored, and the log says so once per renderer build, not once per update.
 
 **A scene is lit only by the lights it declares.** With no light component in the world, every count in the block is zero and every lit surface comes out black. There is no hidden default light: a hidden one would light a scene the project thinks is dark, and would differ between renderers.
+
+The two renderers read the same block in different ways:
+
+- **The GPU renderer** writes the block's bytes into a uniform buffer at group 0, binding 1, where every lit shader reads it as `LightParams` (declared in `common.hlsl`).
+- **The software renderer** reads the block's fields directly. Its flat shading method shades with Lambert lighting from every directional light plus the ambient term. Its finer shading methods pass the block to the material's generated shader.
 
 > **Example:** `examples/cube/cube_rust` adds one directional light, rotated so it shines down and to the side, and one ambient light. The light block holds one directional light and the ambient colour. Delete the directional light entity in the editor, and on the next update the block holds only the ambient term, so the cube is dimly and evenly lit, with no shading on its faces.
 
@@ -196,7 +209,7 @@ These rules are what a pass chain means. Both renderers follow them, so a chain 
 | ----------------------------------------- | ---------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
 | Which instances does a geometry pass draw? | the runs whose shader is the pass's shader; a pass with no shader draws all of them | every instance                                                   |
 | Which fullscreen shaders run?             | any shader the asset store holds                                             | only shaders it has generated code for; any other fullscreen pass is skipped |
-| Which pass kinds run?                     | all three                                                                    | those the render profile allows                                           |
+| Which pass kinds run?                     | all three                                                                    | those the software renderer config allows                                           |
 | Draw order after the chain                | overlay, then UI                                                             | UI, then debug lines and labels                                            |
 | How many surfaces                         | as many as the frontend attaches                                             | one: the display                                                            |
 

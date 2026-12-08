@@ -159,7 +159,7 @@ Both renderers implement the same renderer contract and read the same render fra
 | Runs on                     | Windows, Linux, macOS and the web               | an ESP32 embedded device, and a window as a preview of the embedded device         |
 | Draws into                  | a window or a browser canvas                    | an RGB565 framebuffer at the display's resolution                |
 | Runs a material's shader as | WGSL on the GPU                                 | Rust code generated from the shader, on the processor          |
-| What limits it              | what the GPU offers                             | the embedded device config's render profile: tiers, memory, kinds of pass       |
+| What limits it              | what the GPU offers                             | the embedded device config's software renderer config: shading methods, memory, kinds of pass       |
 | Extras                      | post-processing, sky, hardware ray tracing, several windows | flat, Gouraud or per-pixel shading, chosen per material and embedded device config |
 
 [The GPU renderer](renderer.md) and [The software renderer](software_renderer.md) describe each one from the inside.
@@ -206,8 +206,8 @@ The rendering pages use these words in one sense only. The [shared vocabulary](.
 | **pass**                 | one drawing step: draw the meshes, or run a shader over the whole picture                     |
 | **pass chain**           | the ordered passes a renderer runs every update, resolved from the selected pipeline asset    |
 | **overlay**              | what is drawn after the pass chain: debug lines, outlines, the grid, the gizmo                |
-| **shading tier**         | how often the software renderer runs a material's shader: per triangle, per corner, per pixel |
-| **render profile**       | what one embedded device config's software renderer may draw                                                   |
+| **shading method**       | how often the software renderer runs a material's shader: per triangle, per corner, per pixel |
+| **software renderer config**       | what one embedded device config's software renderer may draw                                                   |
 
 ## Where should I read next?
 
@@ -216,7 +216,7 @@ The rendering pages use these words in one sense only. The [shared vocabulary](.
 | why there are so many crates, and how Pill picks and reloads a renderer     | [Why rendering is split into crates and renderers](renderers_split.md) |
 | what the `rendering` system writes, and the rules every renderer follows    | [How each update is drawn](frame_drawing.md)                 |
 | how the GPU renderer batches, binds and draws                               | [The GPU renderer](renderer.md)                              |
-| how the software renderer draws without a GPU                               | [The software renderer](software_renderer.md)                |
+| how the software renderer draws without a GPU, what an embedded device lets it draw, and the check that agrees it with the build | [The software renderer](software_renderer.md) |
 | what meshes, materials, shaders and lights are, and how they reach a renderer | [Rendering resources](rendering_resources.md)             |
 | how the editor's views, debug lines, picking and previews work              | [Surfaces and overlays](surfaces_and_overlays.md)            |
 | how a project's egui UI ends up on screen                                   | [User interface](user_interface.md)                          |

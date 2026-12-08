@@ -361,19 +361,19 @@ An agent uses the same suites as a person, with a few extra rules, because the p
 **Start every long run through the run wrapper.** Any suite, `verify.py`, `check_relevant.py` or host run that may take more than about a minute goes through `.agents/site/agent_run.py`. The wrapper records the command, its full output, its status and the agent's notes under `.construction_site/runs/<run id>/`, so the person can follow it with `list` and `tail`. The repository's `require_run_wrapper.py` hook refuses a background shell command that skips the wrapper.
 
 ```powershell
-python .agents/site/agent_run.py start --label hot-reload --purpose "check the telemetry change" --timeout 900 --stall 300 --item W-0219 --check hot-reload -- python devops/tests/test_hot_reload_suite.py
+python .agents/site/agent_run.py start --label hot-reload --purpose "check the telemetry change" --timeout 900 --stall 300 --item <work-item> --check hot-reload -- python devops/tests/test_hot_reload_suite.py
 python .agents/site/agent_run.py note <run> "waiting for the module reload line"
 python .agents/site/agent_run.py wait <run> --until "PASSED" --max 900
 python .agents/site/agent_run.py stop <run>
 ```
 ```cmd
-python .agents/site/agent_run.py start --label hot-reload --purpose "check the telemetry change" --timeout 900 --stall 300 --item W-0219 --check hot-reload -- python devops/tests/test_hot_reload_suite.py
+python .agents/site/agent_run.py start --label hot-reload --purpose "check the telemetry change" --timeout 900 --stall 300 --item <work-item> --check hot-reload -- python devops/tests/test_hot_reload_suite.py
 python .agents/site/agent_run.py note <run> "waiting for the module reload line"
 python .agents/site/agent_run.py wait <run> --until "PASSED" --max 900
 python .agents/site/agent_run.py stop <run>
 ```
 ```bash
-python .agents/site/agent_run.py start --label hot-reload --purpose "check the telemetry change" --timeout 900 --stall 300 --item W-0219 --check hot-reload -- python devops/tests/test_hot_reload_suite.py
+python .agents/site/agent_run.py start --label hot-reload --purpose "check the telemetry change" --timeout 900 --stall 300 --item <work-item> --check hot-reload -- python devops/tests/test_hot_reload_suite.py
 python .agents/site/agent_run.py note <run> "waiting for the module reload line"
 python .agents/site/agent_run.py wait <run> --until "PASSED" --max 900
 python .agents/site/agent_run.py stop <run>

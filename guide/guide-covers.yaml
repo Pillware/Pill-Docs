@@ -302,7 +302,7 @@ pages:
       - modules/csharp/pill_csharp_bridge/src/backend.rs
       - modules/extensions/rendering/pill_software_renderer/modules/runtime/shader_translator/src/check.rs
       - modules/extensions/rendering/pill_software_renderer/modules/runtime/shader_translator/src/main.rs
-      - modules/extensions/rendering/pill_software_renderer/modules/runtime/profile/src/lib.rs
+      - modules/extensions/rendering/pill_software_renderer/modules/runtime/config/src/lib.rs
       - modules/extensions/rendering/pill_software_renderer/modules/runtime/core/Cargo.toml
       - modules/frontends/build_support/stage_std_dylib.rs
       - modules/frontends/pill_embedded
@@ -422,7 +422,6 @@ pages:
       - modules/extensions/rendering/pill_rendering_core/modules/runtime/data
       - modules/extensions/rendering/pill_rendering_core/modules/runtime/shaders
       - modules/extensions/rendering/pill_software_renderer/modules
-      - modules/frontends/pill_embedded/res/embedded_device_configs
       - modules/hosting/pill_development_host/src/config.rs
       - modules/hosting/pill_development_host/src/renderer_module.rs
       - modules/hosting/pill_player/src/display_rendering.rs
@@ -456,8 +455,11 @@ pages:
     verified_at: null
   engine_guide/rendering/software_renderer.md:
     covers:
+      - devops/tools/generate_shipping_bundle.py
+      - examples/cube_esp32/cube_esp32_rust
       - modules/extensions/rendering/pill_software_renderer/modules
       - modules/frontends/pill_embedded/res/embedded_device_configs
+      - modules/hosting/pill_settings/src/resolve.rs
       - modules/hosting/pill_player/src/frame_blit.rs
       - modules/hosting/pill_player/src/display_rendering.rs
       - modules/rendering/pill_renderer_api/src/display_output.rs

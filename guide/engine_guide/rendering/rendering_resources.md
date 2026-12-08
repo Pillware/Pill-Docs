@@ -67,18 +67,7 @@ The guids of the built-ins are literals, not derived from a file path. A guid is
 
 ## How do lights reach a shader?
 
-Through the light block in the render frame. The `rendering` system packs the world's lights once per update: the first four directional lights in entity order, and every ambient light added into one colour. [How each update is drawn](frame_drawing.md#how-are-lights-packed) explains the packing.
-
-| Field              | What it holds                                                              |
-| ------------------ | -------------------------------------------------------------------------- |
-| `directional[4]`   | per light: the direction toward the light, intensity, colour, `casts_shadows` |
-| `ambient`          | the summed ambient colour and intensity                                    |
-| `counts`           | how many of the four directional lights are live                           |
-
-The two renderers read the same block in different ways:
-
-- **The GPU renderer** writes the block's bytes into a uniform buffer at group 0, binding 1, where every lit shader reads it as `LightParams` (declared in `common.hlsl`).
-- **The software renderer** reads the block's fields directly. Its flat tier shades with Lambert lighting from every directional light plus the ambient term. Its finer tiers pass the block to the material's generated shader.
+Through the light block in the render frame. The `rendering` system packs the world's lights once per update: the first four directional lights in entity order, and every ambient light added into one colour. [How each update is drawn](frame_drawing.md#how-are-lights-packed) lists the block's fields and how each renderer reads them.
 
 The block lives in the renderer contract, not in a shader crate, because the render frame carries it and the contract must not depend on a renderer's crates.
 

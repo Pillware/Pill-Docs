@@ -4,9 +4,9 @@
 
 An **embedded device build** turns a project into an image for an embedded device, such as an ESP32-C6, which you then flash onto the embedded device. On the embedded device, the image runs the project through the embedded device frontend, `pill_embedded`, on top of Espressif's ESP-IDF SDK, and the software renderer draws each update on the small display the project wired to the embedded device.
 
-`pill.py build <project> --build-target embedded_device.<name>` makes one. The build target names the embedded device config, and the embedded device config folder in the engine supplies everything that differs between embedded device configs: the target triple, the chip, the SDK settings, the flash layout and the render profile.
+`pill.py build <project> --build-target embedded_device.<name>` makes one. The build target names the embedded device config, and the embedded device config folder in the engine supplies everything that differs between embedded device configs: the target triple, the chip, the SDK settings, the flash layout and the software renderer config.
 
-This page starts with what a project needs and how to build, flash and watch it, then explains each part of the build and of the run. How the software renderer draws is in [The software renderer](../../rendering/software_renderer.md), and how a render profile and the capability check decide what an embedded device may draw is in [Why rendering is split into crates and renderers](../../rendering/renderers_split.md#what-is-a-render-profile).
+This page starts with what a project needs and how to build, flash and watch it, then explains each part of the build and of the run. How the software renderer draws, and how a software renderer config and the capability check decide what an embedded device may draw, are both in [The software renderer](../../rendering/software_renderer.md#what-is-a-software-renderer-config).
 
 ## At a glance
 
@@ -14,7 +14,7 @@ This page starts with what a project needs and how to build, flash and watch it,
  pill.py build <project> --build-target embedded_device.esp32_c6 --features rendering
    │
    ├─ settings resolver ──── embedded_device.esp32_c6 names the embedded device config esp32_c6_devkitc_1_n8:
-   │                         its triple, its chip and its render profile
+   │                         its triple, its chip and its software renderer config
    ├─ capability check ───── can this embedded device draw the project? degrade with a warning, or stop
    ├─ shipping bundle ────── the project, its extensions, the software renderer,
    │                         the baked settings and the asset pack
@@ -32,7 +32,7 @@ This page starts with what a project needs and how to build, flash and watch it,
 | Command                 | `pill.py build <project> --build-target embedded_device.<name>`                              |
 | Frontend                | `pill_embedded`, its own Cargo workspace, with the `espidf` feature                   |
 | Embedded device configs        | ESP32-C6 and ESP32-S3 embedded devices, one folder each                                         |
-| Cargo profile           | `release-embedded-device`: `release` plus `panic = "abort"`                                  |
+| Cargo config           | `release-embedded-device`: `release` plus `panic = "abort"`                                  |
 | Toolchain               | the espup `esp` toolchain, with the standard library built from source                |
 | Output                  | `<build_binary_name>.elf`, `bootloader.bin`, `partition-table.bin` and the layout CSV |
 | Assets                  | one asset pack inside the image                                                       |
@@ -48,7 +48,7 @@ Because almost everything a standalone build takes for granted is missing on an 
 | ---------------------------------------------- | ---------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
 | an operating system, with windows on a desktop | FreeRTOS inside ESP-IDF, and a display the project wires up                  | draws through a display output the project registers, with no window   |
 | a GPU, on most desktops                        | no graphics hardware                                                         | links the software renderer, which draws on the processor              |
-| gigabytes of memory                            | a few hundred kilobytes of RAM, plus PSRAM on some embedded devices                    | follows a render profile that caps what the renderer may allocate      |
+| gigabytes of memory                            | a few hundred kilobytes of RAM, plus PSRAM on some embedded devices                    | follows a software renderer config that caps what the renderer may allocate      |
 | a floating point unit                          | none on the ESP32-C6: each float operation is a call into a software routine | shades cheaply by default, and logs what one float operation costs     |
 | an installed Rust standard library             | no prebuilt standard library for its target triples                          | builds the standard library from source with the espup `esp` toolchain |
 | a disk the program reads from                  | flash, written once by a flashing tool                                       | packs the assets into the image                                        |
@@ -60,7 +60,7 @@ The build is still a shipping-mode build: it uses the same settings resolver, th
 Four things. The first two are settings; the last two are code only the project can write, because only the project knows which display it uses and how it is wired.
 
 1. **The software renderer.** The project enables `pill_rendering` and `pill_software_renderer` under `modules:`. An embedded device build that links a renderer not written for the embedded device stops before cargo runs; see [Which renderer may an embedded device use?](../../rendering/renderers_split.md#which-renderer-may-an-embedded-device-use).
-2. **A build target that names the embedded device config**, under `build_target_overrides.embedded_device`, either in the target itself or in the frontend's `general` overlay. The target can also change the renderer's choices for that embedded device config, such as `default_tier` or `max_resolution`.
+2. **A build target that names the embedded device config**, under `build_target_overrides.embedded_device`, either in the target itself or in the frontend's `general` overlay. The target can also change the renderer's choices for that embedded device config, such as `default_shading_method` or `max_resolution`.
 3. **A display driver.** A type that implements `DisplayOutput` from the renderer contract and sends each finished picture, a **display frame**, to the display. The project inserts it into the world as a `DisplayOutputSlot` resource from its `init`. Without one, the image runs headless.
 4. **The display's wiring per embedded device config**, when the project supports several embedded device configs. The build writes the target's embedded device config into `PILL_EMBEDDED_DEVICE_CONFIG`, which `build.rs` reads.
 
@@ -150,9 +150,9 @@ With `engine.frame_breakdown: true`, the console also gets a block every few sec
 
 1. **Ask the settings resolver what the build is.** It answers with the embedded device config the target names, the triple and chip from that embedded device config's `embedded_device.yaml`, and the target's `device.flash_use_limit_percent`. The build writes the embedded device config's name into `PILL_EMBEDDED_DEVICE_CONFIG`. A target that names no embedded device config, neither itself nor in `embedded_device.general`, is refused here: without an embedded device config there is no triple to build for.
 2. **Check the environment.** The build stops at once when no ESP-IDF environment is exported (`IDF_PATH`, or `ESP_IDF_PATH`). Without it, `esp-idf-sys` would download an ESP-IDF of its own and fail minutes later on its compiler version.
-3. **Run the capability check.** It compares what the project draws with the embedded device config's render profile, takes the allowed fallbacks with a warning, and stops the build at anything else. See [What does the capability check do?](../../rendering/renderers_split.md#what-does-the-capability-check-do).
-4. **Bake the settings and generate the shipping bundle**, as a standalone build does. The bundle also carries the build's whole render profile and the resolved plan; the renderer follows both on the embedded device, so each material draws at the tier the check agreed to.
-5. **Write the embedded device config's ESP-IDF settings** into one file, `pill-sdkconfig.defaults`; see [How are an embedded device config's settings chosen?](#how-are-an-embedded-device-configs-settings-chosen).
+3. **Run the capability check.** It compares what the project draws with the embedded device config's software renderer config, takes the allowed fallbacks with a warning, and stops the build at anything else. See [What does the capability check do?](../../rendering/software_renderer.md#what-does-the-capability-check-do).
+4. **Bake the settings and generate the shipping bundle**, as a standalone build does. The bundle also carries the build's whole software renderer config and the resolved plan; the renderer follows both on the embedded device, so each material draws at the shading method the check agreed to.
+5. **Write the embedded device config's ESP-IDF settings** into one file, `pill-sdkconfig.defaults`; see [How are an embedded device config's settings chosen?](#how-are-an-embedded-device-config-s-settings-chosen).
 6. **Build the image** with `cargo +esp build` of `pill_embedded`, from that crate's own folder.
 7. **Check the image's size, then copy the output.** The build fails when the image does not fit, before anything is copied; see [How does the size check work?](#how-does-the-size-check-work). Otherwise the image, the bootloader, the partition table and the layout CSV go to `<project>/build/<date>/`.
 
@@ -165,7 +165,7 @@ In several ways, each one forced by the embedded device:
 | --------------------- | -------------------------------------------- | ------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
 | Where cargo runs      | `modules/`                                   | `modules/frontends/pill_embedded/`                                        | the SDK crates must stay out of every host build                             |
 | Toolchain             | the installed one                            | `cargo +esp`, with `-Zbuild-std=std,panic_abort`                          | no installed toolchain has a standard library for these triples              |
-| Cargo profile         | `release`                                    | `release-embedded-device`: `release` plus `panic = "abort"`                      | ESP-IDF has no unwinder                                                      |
+| Cargo config         | `release`                                    | `release-embedded-device`: `release` plus `panic = "abort"`                      | ESP-IDF has no unwinder                                                      |
 | Chip                  | the build machine                            | `MCU` from the embedded device config's `embedded_device.yaml`, such as `esp32c6`                    | `riscv32imac-esp-espidf` fits several chips, so `esp-idf-sys` will not guess |
 | Linker                | the host's                                   | `ldproxy`                                                                 | it rewrites the linker arguments ESP-IDF needs                               |
 | Cargo's output folder | `<project>/build/build_meta/pill_build_data` | a short top-level folder, `<drive>:\p` by default                         | `esp-idf-sys` refuses an output path longer than 88 characters on Windows    |
@@ -175,7 +175,7 @@ In several ways, each one forced by the embedded device:
 ::: details Why is `pill_embedded` its own workspace?
 Because its only code needs the ESP-IDF SDK, and no host build may try to resolve it. `pill_embedded` depends on `esp-idf-sys`, whose build script runs ESP-IDF's own CMake build. A host build that reached it would fail inside that script, before anything could explain why. So `modules/` excludes the crate, and the crate declares a `[workspace]` of its own.
 
-Cargo reads profiles and patches only from a workspace's root, so the crate's manifest repeats two things the engine workspace also has: the `release-embedded-device` profile, and the patched copy of `inventory` (see [Exceptions and limitations](#exceptions-and-limitations)).
+Cargo reads configs and patches only from a workspace's root, so the crate's manifest repeats two things the engine workspace also has: the `release-embedded-device` config, and the patched copy of `inventory` (see [Exceptions and limitations](#exceptions-and-limitations)).
 :::
 
 ### Why does `--features rendering` matter?
@@ -196,11 +196,11 @@ Each embedded device config is a folder under `modules/frontends/pill_embedded/r
 | `embedded_device.yaml`                   | the target triple and the chip                                                                     | the settings resolver, then the build           |
 | `sdk_config`                   | the embedded device config's ESP-IDF settings: flash size, console port, PSRAM                                      | the build, through `esp-idf-sys`                |
 | `memory_partitions_config.csv` | the flash layout: one factory app partition, no over-the-air update slots                          | ESP-IDF, the size check, and the flashing tool  |
-| `pill_software_renderer.yaml`  | the render profile: what the embedded device can draw (its capabilities) and the defaults a build can change | the settings resolver, as the embedded device config layer       |
+| `pill_software_renderer.yaml`  | the software renderer config: what the embedded device can draw (its capabilities) and the defaults a build can change | the settings resolver, as the embedded device config layer       |
 
 The embedded device configs that exist today:
 
-| Embedded device config folder | Embedded device | Chip and triple                             | Flash, app partition | Console                   | PSRAM | Shading tiers            |
+| Embedded device config folder | Embedded device | Chip and triple                             | Flash, app partition | Console                   | PSRAM | Shading methods         |
 | ----------------------- | ---------------------------------- | ------------------------------------------- | -------------------- | ------------------------- | ----- | ------------------------ |
 | `esp32_c6_devkitc_1_n8` | ESP32-C6-DevKitC-1-N8, the default | `esp32c6`, `riscv32imac-esp-espidf`         | 8 MB, 4 MB           | UART0 at 921600 baud      | no    | flat, Gouraud            |
 | `xiao_esp32c6`          | Seeed XIAO ESP32C6                 | `esp32c6`, `riscv32imac-esp-espidf`         | 4 MB, 3 MB           | USB-Serial-JTAG           | no    | flat, Gouraud            |
@@ -212,7 +212,7 @@ The two S3 folders describe the same embedded device. They exist because PSRAM c
 Two of the files are not read alone:
 
 - **`sdk_config` is added to the default embedded device config's `sdk_config`.** The default embedded device config's `sdk_config` holds the settings every build starts from. For any other embedded device config, the build appends that embedded device config's `sdk_config` after it, so a setting both files name takes the embedded device config's value. The embedded device config's partition CSV replaces the default embedded device config's partition CSV.
-- **`pill_software_renderer.yaml` is the lowest settings layer.** The settings resolver reads it as the lowest layer of the `pill_software_renderer` entry, under the project's own values. Only an embedded device config's file may set a **capability**, such as `tiers` or `filtering`; a project or a build target may change only the choices, such as `default_tier` or `double_buffering`. [Which layers does a build read?](../project_settings.md#which-layers-does-a-build-read) lists every layer.
+- **`pill_software_renderer.yaml` is the lowest settings layer.** The settings resolver reads it as the lowest layer of the `pill_software_renderer` entry, under the project's own values. Only an embedded device config's file may set a **capability**, such as `shading_methods` or `filtering`; a project or a build target may change only the choices, such as `default_shading_method` or `double_buffering`. [Which layers does a build read?](../project_settings.md#which-layers-does-a-build-read) lists every layer.
 
 ::: details Why does every embedded device config start from the same ESP-IDF settings?
 The shared settings exist for reasons that apply to every embedded device config:
@@ -348,6 +348,6 @@ The `size` tool is `riscv32-esp-elf-size` or `xtensa-esp-elf-size`, found on `PA
 ## Where to read next
 
 - [The software renderer](../../rendering/software_renderer.md): how a frame is drawn on the processor, and how its pixels reach the display.
-- [Why rendering is split into crates and renderers](../../rendering/renderers_split.md#what-is-a-render-profile): render profiles, the capability check and the resolved plan.
+- [What is a software renderer config?](../../rendering/software_renderer.md#what-is-a-software-renderer-config): what an embedded device may draw, the capability check, and the resolved plan.
 - [Project settings inside the engine](../project_settings.md#how-are-build-targets-written): how build targets and the embedded device config layer are read.
 - [Standalone builds](standalone_target.md) and [Web builds](web_target.md): the other two places a project ships to.

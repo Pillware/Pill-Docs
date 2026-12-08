@@ -334,13 +334,7 @@ if ui.add(pill_project_ui::kit::ChunkyButton::new("Reset", &theme).accent(true))
 
 ### Can a project's theme reach the editor?
 
-Only through its own folder. Theme paths have a **scope**:
-
-- The project's UI may not name anything under `res/editor/`. That path is refused.
-- The editor's project theme layer must be under `res/editor/`, by default `res/editor/editor.theme`.
-- `res/editor/` is **never** packed into a shipping build, so editor themes and fonts never ship with the project.
-
-The editor merges three layers, in order: its own code default, the user's theme file (named by the `theme` preference), and the project's `res/editor/` theme. Each layer only overrides values, exactly as above.
+Only through its own folder. The project's UI may not name anything under `res/editor/`; that path is refused. The editor's own theme layer lives there, by default `res/editor/editor.theme`, and `res/editor/` is **never** packed into a shipping build, so editor themes and fonts never ship with the project. [How does the theme reach every egui context?](../editor/editor_ui.md#how-does-the-theme-reach-every-egui-context) explains how the editor merges its layers.
 
 ---
 
@@ -384,33 +378,7 @@ The UI does not notice. The UI state lives in `pill_project_ui`, not in the rend
 
 ## How is the editor's UI different?
 
-The editor uses egui too, but it is built the other way around: the UI is a hot-reloadable **module**, and the editor's **executable** paints it. The editor has its own window, its own GPU device and its own egui copy. None of it goes through the project's renderer.
-
-```text
- pill_editor (executable)                         pill_editor_shell (module, reloads)
- ───────────────────────                          ──────────────────────────────────
- owns the window, the GPU device, the input
-     │
-     │  writes EguiShellInput (window size, events, cursor)
-     ├──────────────────────────────────────────►  `egui_shell` post-update system
-     │                                              runs one egui pass: the menu bar, the dock,
-     │                                              Entities, Inspector, Assets, Systems, ...
-     │  reads EguiShellFrame (triangles, textures,  │
-     │  viewport rectangles, queued commands)       │
-     ◄──────────────────────────────────────────────┘
-     │
-     ├─ places the scene and game child windows at the viewport rectangles
-     ├─ paints the UI with egui-wgpu into a transparent overlay above them
-     └─ applies the queued commands to the world at the update boundary
-```
-
-### Who does what?
-
-| Part              | Crate               | Does                                                                                         |
-| ----------------- | ------------------- | -------------------------------------------------------------------------------------------- |
-| The executable    | `pill_editor`       | Window, GPU device, input, the overlay, child windows, applying commands                     |
-| The shell module  | `pill_editor_shell` | One egui pass per update: menu bar, dock, every tab                                          |
-| The shared model  | `pill_editor_core`  | egui and egui_dock, the boundary types, the dock layout, snapshots, commands, the session state |
+The editor uses egui too, but it is built the other way around: the UI is a hot-reloadable **module**, and the editor's **executable** paints it. The editor has its own window, its own GPU device and its own egui copy. None of it goes through the project's renderer. [Editor UI architecture](../editor/editor_ui.md) explains the shell, its overlay, its commands and how it reloads.
 
 ### Why can the editor pass egui output directly, when the project cannot?
 
@@ -419,35 +387,6 @@ Because the editor has exactly **one** egui copy for the executable and the shel
 The project's UI is in a different position: the renderer that paints it is a separately built module that must not link egui at all. So the project's UI is converted into plain `pill_ui_frame` data first.
 
 Even in the editor, only plain data crosses: no GPU handles, and no callbacks. `EguiShellFrame` drops egui's paint callbacks, because a callback is code from the shell module, and the module can be unloaded.
-
-### How does the UI sit on top of the scene?
-
-Each scene view and the Game view is its **own child window**, a surface the project's renderer draws into ([Surfaces and overlays](surfaces_and_overlays.md#what-is-a-surface) explains surfaces). The UI is drawn in a separate **overlay** layer above all of them:
-
-- The scene and game tabs draw nothing in their body. They leave a hole and report its rectangle (`scene_rects`, `game_rect`) in the frame.
-- The executable moves each child window to its rectangle, so the scene shows through the hole.
-- On Windows, the overlay is a DirectComposition layer: the desktop compositor blends it over the child windows pixel by pixel, so menus and the floating toolbox draw over the scene with transparency.
-
-Where composition is not available, or with `editor.ui_overlay: false` in the editor's preferences, the editor falls back to drawing the UI into the window's own surface. The UI is then opaque, and a scene child window hides any UI drawn over it.
-
-The web editor does the same with two canvases: the scene on one, and the UI on a transparent canvas above it.
-
-> **Example:** you open the File menu over the `Scene` view. The menu is drawn in the overlay, above the scene's child window. The shell also adds the menu's rectangle to `overlay_regions`, so when you click a menu item, the executable knows the click belongs to the UI and does not also pick an entity in the scene below it.
-
-### How does the editor's UI change the world?
-
-The shell never edits the world directly. It reads an **`EditorSnapshot`**, a copy of what the editor shows (entities, components, assets, preferences), and writes **commands** into `PendingEditorCommands`. The executable applies them at the update boundary and records them in the undo history.
-
-> **Example:** you type `5` into a Transform's X field in the Inspector. The shell queues a `SetField` command. At the update boundary, the executable writes the value into the entity's `TransformComponent` and records the change, so `Ctrl+Z` can undo it. The next snapshot shows the new value.
-
-### How does the editor's UI survive a reload of the shell?
-
-The same way the project's UI does, with one extra step:
-
-- The egui context, the dock layout, open dialogs and panel positions live in **`EguiShellState`**, a world resource defined by `pill_editor_core`, the shared DLL that never reloads. A new shell generation finds it and keeps using it.
-- On the **first update of every shell generation**, the shell clears egui's internal data map. egui keeps small values there (scroll positions, a text field's cursor), and a value created by the previous generation would point into its unloaded DLL. Clearing it loses that small state, but never reads a dangling pointer.
-
-The tab bodies are `#[pill_hot_fn]` functions, so editing one tab's code is usually a hot patch, not a reload.
 
 ### The project's UI and the editor's UI side by side
 

@@ -180,11 +180,7 @@ A pass that writes an offscreen target never takes the unclaimed runs, because a
 
 ### Which pass clears the picture?
 
-The first planned pass clears every target it writes, and the depth buffer. Every later pass loads what is already there.
-
-A chain with nothing recordable in it still plans one empty pass, `frame.clear`, because a swapchain image that nobody cleared presents whatever memory it held.
-
-A fullscreen pass draws one triangle that covers the whole target. A skybox pass draws the same triangle at the far plane and tests it against the depth the geometry passes left, so the sky shows only where no mesh drew.
+A chain with nothing recordable in it still plans one empty pass, `frame.clear`, because a swapchain image that nobody cleared presents whatever memory it held. The clearing every chain does, and the three pass kinds, are in [Which rules does every renderer follow when it runs the chain?](frame_drawing.md#which-rules-does-every-renderer-follow-when-it-runs-the-chain).
 
 ## How do materials and passes feed a shader?
 
@@ -198,7 +194,7 @@ Through four fixed bind groups, and a packing rule that walks the shader's own s
 | 3     | the material's (or pass's) textures and samplers                       | the same                                                                 |
 
 - **Engine parameters** are rewritten for each surface: the fog colour and density (always zero today, because no frontend sets fog), the frame's size in pixels, and the time (seconds, delta, frame number). The shared HLSL `EngineParams` in `common.hlsl` declares only the fog pair.
-- **The light block** sits beside them in group 0, so every lit shader reads it without a group of its own. Its HLSL form is `LightParams` in `common.hlsl`: four directional lights, the summed ambient colour, and the count of live directional lights.
+- **The light block** sits beside them in group 0, so every lit shader reads it without a group of its own. Its HLSL form is `LightParams` in `common.hlsl`; [How are lights packed?](frame_drawing.md#how-are-lights-packed) lists the fields.
 - **Camera parameters** hold `camera_position`, `camera_view_projection` and `camera_inverse_view_projection`. The camera looks along its rotation's `-Z`, right-handed, with wgpu's 0-to-1 depth range. A field of view, near or far value the projection cannot use is replaced before the matrix is built, and the log says so.
 
 ### How are parameters packed?

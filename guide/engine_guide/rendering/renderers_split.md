@@ -4,7 +4,7 @@
 
 Rendering is split so that **only the renderer links a graphics library**. The host talks to the renderer through a small contract crate, a project talks only to the rendering data crate, and both renderers share the code that builds the render frame. Everything outside the renderer is plain data or plain functions.
 
-That split is what lets the same project run headless, draw with the GPU in a window or a web page, or on the processor on an embedded device, and hot reload its renderer while it keeps running. This page explains each crate, how Pill picks the one renderer a run uses, how that renderer is attached and reloaded, and how an embedded device config's render profile limits what the software renderer draws.
+That split is what lets the same project run headless, draw with the GPU in a window or a web page, or on the processor on an embedded device, and hot reload its renderer while it keeps running. This page explains each crate, how Pill picks the one renderer a run uses, and how that renderer is attached and reloaded. [The software renderer](software_renderer.md#what-is-a-software-renderer-config) explains what an embedded device's software renderer may draw.
 
 This page assumes you have read the [Rendering overview](rendering_overview.md).
 
@@ -255,148 +255,13 @@ A resource can also list the names it was stored under before. `RenderFrame` sti
 
 [Rendering resources](rendering_resources.md#what-happens-when-a-shader-is-edited-while-the-project-runs) follows a shader edit in detail.
 
-### What does Play do to rendering state?
+## What does Play do to rendering state?
 
 Each rendering resource declares what an editor Play session does with it.
 
 - `RenderingManager` is copied when Play starts and put back at Stop, so a pipeline the project selects while playing is undone.
 - `SurfaceCameras`, `SelectionOutlines` and the pick, preview and snapshot resources are left alone. They are the editor's own infrastructure, not project state.
 - Assets are not world state, so a material changed during Play stays changed after Stop.
-
-## What is a render profile?
-
-A **render profile** describes what one embedded device config's software renderer may draw: which shading tiers, which kinds of pass, which texture features, and how much memory the renderer may use. The capability check and the renderer on the embedded device read the same profile, so the build and the embedded device agree on the answer.
-
-Only the software renderer follows a render profile. The GPU renderer takes its limits from the GPU it opened. The `standalone` build target names no embedded device config, so a standalone build carries no profile, and the software renderer keeps its own defaults there.
-
-A render profile is plain data, and nothing asks the hardware. The numbers live in the embedded device config's own file, `pill_software_renderer.yaml`, beside its ESP-IDF settings under `modules/frontends/pill_embedded/res/embedded_device_configs/<name>/`. The build, the development host, the capability check and the shipping bundle all read one resolution of that file.
-
-| Embedded device config folder | Shading tiers | Offscreen targets | Second framebuffer     |
-| ----------------------- | ------------- | ----------------- | ---------------------- |
-| `esp32_c6_devkitc_1_n8` | flat, Gouraud | none              | none                   |
-| `xiao_esp32c6`          | flat, Gouraud | none              | none                   |
-| `xiao_esp32s3`          | all three     | none              | strips in internal RAM |
-| `xiao_esp32s3_psram`    | all three     | RGBA8, in PSRAM   | a whole one in PSRAM   |
-
-> **Example:** the ESP32-C6 has no floating point unit, so its file allows only the two cheaper tiers and no offscreen target:
->
-> ```yaml
-> # No floating point unit, so a material is shaded once per triangle or once per
-> # vertex, never once per pixel.
-> tiers: [flat, gouraud]
-> default_tier: flat
-> pass_kinds: [Geometry]
-> offscreen_formats: []
-> offscreen_memory: unavailable
-> texture_ram_budget_bytes: 8192
-> double_buffering: unavailable
-> skybox: clear_or_gradient
-> filtering: nearest
-> max_resolution: [240, 240]
-> ```
-
-A key in that file is either a **capability**, which only the embedded device config may state, or a **choice**, which a project or a build target may change:
-
-- **Capabilities** are what the hardware can do: `tiers`, `pass_kinds`, `offscreen_formats`, `filtering`, `mipmaps`, `cubemaps`, `shader_features` and the others the renderer marks as embedded-device-only. A project that writes one is refused, because a project cannot give a chip a feature it does not have.
-- **Choices** include `default_tier`, the three memory budgets, `max_extra_outputs`, `depth_bits`, `max_resolution`, `double_buffering`, `on_unsupported` and `accept_fallbacks`. A build target sets them in its own overlay instead of needing an embedded device config file of its own.
-
-> **Example:** the cube example's display is 240x280, while the C6 embedded device config's file assumes 240x240. Each of the example's builds sets `max_resolution: [240, 280]` under `modules.pill_software_renderer`, so the capability check measures the framebuffer and depth buffer at the display's real size.
-
-Memory budgets are measured, not guessed. A budget stays unset until an embedded device reports it, because an unmeasured budget is not the same as a budget of zero.
-
-## What does the capability check do?
-
-The capability check compares what a project draws with a build target's render profile, before the build compiles anything. For each thing the profile cannot draw, it either takes a fallback with a warning or stops the build.
-
-**Why check at build time?** An embedded device has no build log to read. A material it cannot draw would otherwise show up only as a wrong picture on a small screen. Checking at build time turns that into a report in the console where the build was started.
-
-The check is a command, `pill_shader_check`, from the software renderer's `shader_translator` crate. `pill.py build` runs it for every build with an embedded device config. It:
-
-1. reads the project's `*.material` and `*.render_pass` files;
-2. reads each material's shader with naga, to find the features the shader needs: derivatives, `discard` and storage buffers;
-3. checks that the framebuffer and depth buffer at `max_resolution` fit the profile's surface budget;
-4. compares each requirement with the profile and writes one finding per requirement.
-
-A **fallback** is a fixed substitute for something the profile cannot draw. Some fallbacks are allowed by default. The others change how the picture looks, not just how precisely it is filtered, so a build target has to accept them in `accept_fallbacks`:
-
-| Fallback                    | What changes                                                            | Allowed by default |
-| --------------------------- | ----------------------------------------------------------------------- | ------------------ |
-| `tier_capped`               | a shading tier is lowered to the highest one the profile allows         | yes                |
-| `skybox_to_clear_colour`    | a skybox becomes a clear colour                                         | yes                |
-| `bilinear_to_nearest`       | bilinear filtering becomes nearest                                      | yes                |
-| `mipmaps_dropped`           | a texture's mipmaps are dropped                                         | yes                |
-| `project_shader_to_default` | a project's own shader does not run on the embedded device; the material draws without it | yes        |
-| `hdr_to_ldr`                | an HDR offscreen target becomes RGBA8                                   | no                 |
-| `skip_fullscreen_pass`      | a fullscreen pass is skipped                                            | no                 |
-| `default_shader`            | a material whose shader needs a missing feature uses the default shader | no                 |
-
-`on_unsupported` decides what happens to everything else. `degrade`, the default, takes every allowed fallback and prints each one as a warning. `refuse` stops the build at anything the profile cannot draw as written, for a build target that must match the editor exactly.
-
-> **Example:** a material asks for per-pixel shading, and the build target uses the ESP32-C6 embedded device, which draws flat and Gouraud only. `tier_capped` is allowed by default, so with `on_unsupported: degrade` the check prints a warning and plans the material at Gouraud. With `on_unsupported: refuse`, the same material stops the build.
-
-The command exits with 0 when everything draws as written or degraded, 1 when the build target refuses something, and 2 when the check could not run, for example because the build target does not exist or a file does not read. The build stops on 1 and on 2, because a check that could not run is not a pass.
-
-The check writes its decisions to `resolved_plan.json`: the **resolved plan**. It records each material's tier, what each pass does and how each texture is stored. The bundle generator embeds the plan, uses it to choose which of the project's own shaders are compiled into the image as code, and hands it to the software renderer when the renderer attaches. The renderer draws each material at the tier the plan names, so the picture matches what the check reported.
-
-You can run the check on its own, from the repository root:
-
-```powershell
-cargo run --quiet --manifest-path modules/extensions/rendering/pill_software_renderer/modules/runtime/shader_translator/Cargo.toml --bin pill_shader_check -- check --project examples/cube_esp32/cube_esp32_rust --target embedded_device.esp32_c6
-```
-```cmd
-cargo run --quiet --manifest-path modules/extensions/rendering/pill_software_renderer/modules/runtime/shader_translator/Cargo.toml --bin pill_shader_check -- check --project examples/cube_esp32/cube_esp32_rust --target embedded_device.esp32_c6
-```
-```bash
-cargo run --quiet --manifest-path modules/extensions/rendering/pill_software_renderer/modules/runtime/shader_translator/Cargo.toml --bin pill_shader_check -- check --project examples/cube_esp32/cube_esp32_rust --target embedded_device.esp32_c6
-```
-
-Add `--plan <path>` to also write the resolved plan.
-
-## How does the software renderer use the render profile?
-
-The shipping bundle carries the whole render profile, with the build target's changes already applied, as a value the generated code builds, and the resolved plan as the JSON the check wrote. When the renderer attaches, it applies the profile and reads the plan once, then follows both from the first update. The profile decides the defaults and limits, and the plan decides each material's tier, so the embedded device draws what the check agreed to.
-
-```text
- embedded_device_configs/<name>/pill_software_renderer.yaml
-        + the project's and the build target's choices
-        │
-        ▼
- the settings resolver ──► the render profile
-        │
-        ├──► pill_shader_check ──► the report, and resolved_plan.json
-        │
-        └──► the shipping bundle ──► the profile, built into the image
-                                     (the plan picks the shaders to compile and each material's tier)
-                                             │
-                                             ▼
-                                     the software renderer follows the profile and the plan
-```
-
-Applying the profile and the plan changes five things:
-
-- **Each material's shading tier** is the tier the plan names, lowered to what the profile allows. A material the plan does not name draws at the renderer's tier, and a material without a plan falls back to its own request.
-- **The renderer's default shading tier** becomes `default_tier`, lowered to a tier the profile allows. It is what a material without an entry of its own uses.
-- **The texture budget and the use of mipmaps** follow the profile.
-- **The largest surface** is `max_resolution`: the renderer allocates its framebuffer and depth buffer at the smaller of that size and the size the display driver reports.
-- **`double_buffering`** decides how each finished picture reaches the display:
-
-| `double_buffering`  | How each finished picture reaches the display                                                      |
-| ------------------- | ------------------------------------------------------------------------------------------------ |
-| `unavailable`       | one framebuffer: drawing and the transfer to the display take turns                                |
-| `internal_strips`   | the picture goes out in strips through a second buffer in internal RAM, while the next strip is drawn; only for a display that accepts strips |
-| `psram_framebuffer` | a second framebuffer in PSRAM: the display reads one picture while the next one is drawn           |
-
-> **Example:** the C6 embedded device draws flat by default, so on a C6 every material draws flat, even one that asks for Gouraud. The cube example's `esp32_c6_gouraud` build target sets `default_tier: gouraud`, which raises the renderer's tier: materials that ask for Gouraud, or for no tier at all, then draw at Gouraud. A flat-against-Gouraud comparison is one build apart.
-
-### Why is the render profile a crate of its own?
-
-The profile types live in `pill_software_renderer_profile`, a small crate beside the software renderer, because three different programs need them and only one of them is the renderer:
-
-- the **software renderer** follows the profile while it draws;
-- **`pill_shader_check`** runs on the developer's machine and links naga, which an embedded device must never carry;
-- the **shipping bundle** writes the profile as Rust values the embedded device's image builds.
-
-The profile crate links neither naga nor the renderer, so the check can use it without pulling in the renderer, and the renderer can use it without pulling in naga. It also keeps the profile out of the renderer contract: the contract carries the render frame, and the profile belongs to the one renderer that draws under it.
 
 ## What warns about components the renderer ignores?
 
@@ -412,8 +277,6 @@ This catches a component that only another renderer's data crate draws. The list
 | `modules.<renderer>.enabled`                         | `project_settings.yaml`                      | enables a renderer module                                       |
 | `renderer_data`                                      | a renderer's `Cargo.toml`, `[package.metadata.pill]` | makes a module a renderer, and names its data crate     |
 | `renderer_target`                                    | a renderer's `Cargo.toml`, `[package.metadata.pill]` | the targets a renderer serves; only checked, never used to choose |
-| `build_target_overrides.embedded_device.targets.<name>.modules.pill_software_renderer` | `project_settings.yaml` | one build target's render profile choices      |
-| `pill_software_renderer.yaml`                        | `modules/frontends/pill_embedded/res/embedded_device_configs/<name>/` | one embedded device config's render profile                |
 
 ## Where does each part live?
 
@@ -428,8 +291,6 @@ This catches a component that only another renderer's data crate draws. The list
 | The shared shader sources                        | `modules/extensions/rendering/pill_rendering_core/modules/runtime/shaders/`                                                      |
 | The GPU renderer                                 | `modules/extensions/rendering/pill_renderer/modules/runtime/`                                                                    |
 | The software renderer and its crates             | `modules/extensions/rendering/pill_software_renderer/modules/runtime/`                                                           |
-| The render profile and the check's logic         | `.../pill_software_renderer/modules/runtime/profile/src/lib.rs`                                                                  |
-| The capability check command                     | `.../pill_software_renderer/modules/runtime/shader_translator/src/main.rs`, `check.rs`                                           |
 | Picking a renderer in a development run          | `modules/hosting/pill_development_host/src/config.rs` (`resolve_renderer`)                                                       |
 | Picking a renderer in a shipping build           | `devops/tools/generate_shipping_bundle.py` (`load_renderer`), `modules/hosting/pill_settings/src/resolve.rs` (`chosen_renderer`) |
 | Loading and reloading a renderer                 | `modules/hosting/pill_development_host/src/renderer_module.rs`, `runtime.rs`                                                     |
@@ -440,6 +301,6 @@ This catches a component that only another renderer's data crate draws. The list
 ## Where to read next
 
 - [How each update is drawn](frame_drawing.md): what the `rendering` system writes into the render frame.
-- [The software renderer](software_renderer.md): how the render profile's tiers and budgets shape the drawing.
+- [The software renderer](software_renderer.md): how it draws on the processor, what an embedded device's software renderer config lets it draw, and the check that agrees it with the build.
 - [Build configurations inside the engine](../configurations/build_configurations.md): build targets, embedded device config folders and the embedded device build.
 - [Hot reloading](../levels/hosting/hot_reloading.md): the general reload transaction a renderer's reload builds on.

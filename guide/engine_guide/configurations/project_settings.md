@@ -195,14 +195,14 @@ Nothing in the engine schedules work by this value. What actually happens to a c
 
 ### What is a capability?
 
-A capability is a setting that states what an embedded device's hardware can do, such as the software renderer's `tiers` or `filtering`. Its declaration calls `with_embedded_device_only()`.
+A capability is a setting that states what an embedded device's hardware can do, such as the software renderer's `shading_methods` or `filtering`. Its declaration calls `with_embedded_device_only()`.
 
 Only an embedded device config layer may set a capability. If a project file, the local file, a build target or a `PILL__` variable sets one, the resolver reports it, names the layer, and ignores the value. Without this rule, a project could claim hardware its embedded device does not have, and the capability check would approve shaders the embedded device cannot run.
 
-> **Example:** the `embedded_device.esp32_c6` target of `examples/cube_esp32/cube_esp32_rust` adds `tiers: [flat, gouraud, textured]` under `pill_software_renderer`. `pill_settings resolve --build-target embedded_device.esp32_c6` keeps the embedded device's `["flat", "gouraud"]` and warns:
+> **Example:** the `embedded_device.esp32_c6` target of `examples/cube_esp32/cube_esp32_rust` adds `shading_methods: [flat, gouraud, textured]` under `pill_software_renderer`. `pill_settings resolve --build-target embedded_device.esp32_c6` keeps the embedded device's `["flat", "gouraud"]` and warns:
 >
 > ```text
-> warning: pill_software_renderer.tiers: target embedded_device.esp32_c6 sets a capability; only an embedded device config folder that the build names in `device.embedded_device` may set it
+> warning: pill_software_renderer.shading_methods: target embedded_device.esp32_c6 sets a capability; only an embedded device config folder that the build names in `device.embedded_device` may set it
 > ```
 >
 > `pill_settings baked` prints the same line as an error, and the shipping build stops, because a shipped build refuses every diagnostic.
@@ -251,7 +251,7 @@ An **overlay** is a settings document that sets only some keys, so `host:`, `eng
 | Key                              | What it does                                                                                                                              |
 | -------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
 | `device.embedded_device`                   | the embedded device config folder the build takes its ESP-IDF settings, flash layout and renderer values from; an embedded device build names one                 |
-| `device.flash_use_limit_percent` | the share of the factory app partition the image may use; 90 when unset. The build's size check reads it, and the bundle carries it in the render profile |
+| `device.flash_use_limit_percent` | the share of the factory app partition the image may use; 90 when unset. The build's size check reads it, and the bundle carries it in the software renderer config |
 | `modules.<entry>.<key>`          | any setting the build changes, exactly as `project_settings.yaml` writes it - a runtime value included, which the bundle bakes            |
 
 The triple is not written in the project: it comes from the embedded device config, and the embedded device config folder's `embedded_device.yaml` states it beside the chip. `--build-target` takes the build's spelling, never a target triple; the build asks the resolver what the build is and passes the embedded device config's triple to cargo.
@@ -412,7 +412,7 @@ The `pill_settings` tool has four commands:
 | `list`    | every key a settings file accepts, with its default, timing and range, as a YAML file              |
 | `resolve` | one project's values and their sources, as text or `--json`; the embedded device config, triple, chip and renderer |
 | `baked`   | that resolution as the JSON a shipping bundle carries; fails on any diagnostic                     |
-| `profile` | the render profile one build draws with, as JSON                                                   |
+| `config` | the software renderer config one build draws with, as JSON                                                   |
 
 `--build-target <frontend>[.<name>]` picks the build. Without it, `resolve` reads only the base documents, which is what a development run sees. `--local` adds the local file.
 
@@ -431,7 +431,7 @@ cd modules
 cargo run --offline --quiet --manifest-path hosting/pill_settings/Cargo.toml --bin pill_settings -- resolve --project ../examples/cube/cube_rust --local
 ```
 
-`resolve_project` does the work for `resolve`, `baked` and `profile`:
+`resolve_project` does the work for `resolve`, `baked` and `config`:
 
 1. It reads `project_settings.yaml`, and the local file only when asked.
 2. It checks that a named build target exists in one of the two files. A name the project does not declare is an error, not a quiet fall back to the frontend's shared settings.
@@ -487,7 +487,7 @@ Some values reach a shipped build outside the baked resolution:
 | ---------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
 | every module's runtime settings, and `host.strict_settings`                  | the baked resolution: every layer, including the embedded device config, the target and the build-time environment |
 | the renderer the bundle links                                                | the resolution of the selected build target; the base file when the build names none   |
-| the render profile, the embedded device config, the triple, the chip and the flash limit      | the resolution, through `pill_settings resolve` and `profile`                          |
+| the software renderer config, the embedded device config, the triple, the chip and the flash limit      | the resolution, through `pill_settings resolve` and `config`                          |
 | the module list (`enabled`) and the renderer's build options                 | the base document, read by `generate_shipping_bundle.py` itself                        |
 | `host.logging`, `engine.debug_draw`, `engine.frame_breakdown`, `engine.startup_scene` | the base document, written into `StaticProject` as constants                  |
 | `name` and `build_binary_name`                                               | the base document                                                                      |
@@ -552,5 +552,5 @@ Related pages:
 - [Hosting](../levels/hosting/hosting.md#configuration) - the host's own configuration.
 - [Resources](../concepts/resources.md#manager-resource) - the manager side of a module's settings.
 - [Build configurations](build_configurations.md) - the two modes, the shipping pipeline every target shares, and build targets.
-- [Embedded device builds](targets/embedded_device_target.md#how-are-an-embedded-device-configs-settings-chosen) - the embedded device config folders and how an embedded device config's settings are chosen.
+- [Embedded device builds](targets/embedded_device_target.md#how-are-an-embedded-device-config-s-settings-chosen) - the embedded device config folders and how an embedded device config's settings are chosen.
 - [Environment variables](environment_variables.md) - every variable Pill reads, including `PILL__`.

@@ -319,7 +319,7 @@ Development runs ignore `build_target_overrides:`. They use the main part of the
 Some rules apply to build targets:
 
 - **An embedded device target names its embedded device config** with `device.embedded_device`. The embedded device config is a folder under `modules/frontends/pill_embedded/res/embedded_device_configs/`, and its own settings sit underneath everything the project writes. `device:` is only allowed under `embedded_device`.
-- **An embedded device's hardware limits cannot be changed.** Settings such as the renderer's `tiers` or `filtering` say what the embedded device's hardware can do, so only the embedded device config folder sets them. If a project writes one, a development run warns and ignores the value, and a shipping build stops.
+- **An embedded device's hardware limits cannot be changed.** Settings such as the renderer's `shading_methods` or `filtering` say what the embedded device's hardware can do, so only the embedded device config folder sets them. If a project writes one, a development run warns and ignores the value, and a shipping build stops.
 - **The project's identity stays the same.** A build target cannot change `name` or `build_binary_name`.
 - **A target cannot be named `general`**, because that name already means the frontend's shared values.
 - **Not every setting works in a build target yet.** A shipping build reads the list of extensions, their build options, `host.logging` and the `engine:` settings from the main part of the file. A build target that changes them has no effect on those values. Extension settings and the renderer's values work.
@@ -350,9 +350,9 @@ Part of the output:
 embedded_device esp32_c6_devkitc_1_n8
 renderer pill_software_renderer
 engine.frame_breakdown = true  # project_settings.yaml
-pill_software_renderer.default_tier = "flat"  # embedded_device esp32_c6_devkitc_1_n8
+pill_software_renderer.default_shading_method = "flat"  # embedded_device esp32_c6_devkitc_1_n8
 pill_software_renderer.max_resolution = [240, 280]  # target embedded_device.esp32_c6
-pill_software_renderer.tiers = ["flat", "gouraud"]  # embedded_device esp32_c6_devkitc_1_n8
+pill_software_renderer.shading_methods = ["flat", "gouraud"]  # embedded_device esp32_c6_devkitc_1_n8
 ```
 
 ## What happens when a value is wrong?

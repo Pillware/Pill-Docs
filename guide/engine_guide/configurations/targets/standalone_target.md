@@ -15,7 +15,7 @@ This page covers how to make one, what it produces, and what it changes compared
 | Command                | `pill.py build <project>`, the same as `--build-target standalone`                     |
 | Frontend               | `pill_standalone`, with the `shipping` feature, plus `rendering` for a window          |
 | Runs on                | the operating system and processor of the machine that built it                        |
-| Cargo profile          | `release`; `--rust-profile` picks `release-fast` or `release-with-debug`               |
+| Cargo config          | `release`; `--rust-config` picks `release-fast` or `release-with-debug`               |
 | Output                 | `<project>/build/<date>/`: the executable, `licenses/`, and a C# project's files       |
 | Assets                 | one asset pack inside the executable                                                   |
 | Settings               | resolved when the build runs, and carried inside the executable                        |
@@ -101,20 +101,20 @@ The executable needs no Rust or C runtime library beside it, and the build leave
 ::: details Which files are linked in, and which are left out?
 The Rust standard library is linked into the executable, so the `std-<hash>.dll` a development executable needs is not copied; `pill_standalone`'s build script stages that DLL for development builds only. On Windows with the MSVC toolchain the C runtime is linked in as well, so the program starts on a machine without Microsoft's Visual C++ Redistributable.
 
-The build removes debug symbols (`.pdb`) and linker side products (`.exp`, `.lib`). The debug symbols are still in cargo's own output folder, `<project>/build/build_meta/pill_build_data/<profile>/`.
+The build removes debug symbols (`.pdb`) and linker side products (`.exp`, `.lib`). The debug symbols are still in cargo's own output folder, `<project>/build/build_meta/pill_build_data/<config>/`.
 :::
 
-When the build succeeds, it prints a report: the project's name, version and author, the platform, the Cargo profile, the features, the toolchain, the Git commit, and every copied file with its size and SHA-256 checksum.
+When the build succeeds, it prints a report: the project's name, version and author, the platform, the Cargo config, the features, the toolchain, the Git commit, and every copied file with its size and SHA-256 checksum.
 
 ## Which steps does a standalone build run?
 
 Seven steps, all run by `devops/core/build.py`. Each one exists because something a development run does at startup has to happen before cargo runs instead. Steps 2, 3, 5 and 6 are the ones every shipping build shares; [How does shipping mode build a project?](../build_configurations.md#how-does-shipping-mode-build-a-project) explains them.
 
-1. **Ask the settings resolver what the build is.** `standalone` names no embedded device config, so the build has no target triple, and cargo builds for the machine it runs on. No capability check runs, because there is no render profile to check against.
+1. **Ask the settings resolver what the build is.** `standalone` names no embedded device config, so the build has no target triple, and cargo builds for the machine it runs on. No capability check runs, because there is no software renderer config to check against.
 2. **Bake the settings.** The resolver resolves the project's settings for the build target and writes them to `build/build_meta/resolved_settings.json`. Any problem with a value stops the build here.
 3. **Generate the shipping bundle.** `generate_shipping_bundle.py` writes `build/pill_shipping_bundle/`, a crate that lists the project and every enabled extension as ordinary dependencies, with the baked settings inside. Its build script packs the project's `res/` and every module's `res/` into one asset pack.
 4. **Build the C# side**, only for a C# project, with `dotnet build` or `dotnet publish`.
-5. **Build the executable.** Cargo builds `pill_standalone` with its `shipping` feature, in the `release` profile, with cargo's output folder moved under the project. The `shipping` feature links the generated bundle and leaves `pill_development_host` out entirely.
+5. **Build the executable.** Cargo builds `pill_standalone` with its `shipping` feature, in the `release` config, with cargo's output folder moved under the project. The `shipping` feature links the generated bundle and leaves `pill_development_host` out entirely.
 6. **Copy the output.** The executable is renamed and copied, the files no program loads are removed, and `cargo-about` writes the license notices.
 7. **Print the report.**
 
@@ -165,7 +165,7 @@ A C# project ships with its compiled C# code beside the executable, in one of tw
 | default        | the project's assembly, `csharp_runtime.dll` and its `runtimeconfig.json`    | .NET 10 installed                  | CoreCLR (`CSharpBackend::coreclr`), with `dotnet build -c Release`              |
 | `--csharp-aot` | one native library with the project's code and a trimmed .NET runtime inside | nothing extra                      | NativeAOT (`CSharpBackend::native_aot`), with `dotnet publish -p:EnablePillAot=true` |
 
-The C# code is built in `Release` unless `--csharp-profile debug` asks for `Debug`. [How does shipping mode build a project?](../build_configurations.md#how-does-shipping-mode-build-a-project) shows the `dotnet` commands for both forms.
+The C# code is built in `Release` unless `--csharp-config debug` asks for `Debug`. [How does shipping mode build a project?](../build_configurations.md#how-does-shipping-mode-build-a-project) shows the `dotnet` commands for both forms.
 
 ::: details How does the executable find its C# files?
 It looks for each C# file beside itself first (`shipped_or_baked` in `pill_csharp_bridge/src/backend.rs`), and falls back to the build output in the source tree that the bundle names. So the copied folder runs on another machine, and an executable started straight from cargo's output folder still finds its files.
@@ -212,7 +212,7 @@ At startup the executable:
 | The frontend's modes and features                                 | `modules/frontends/pill_standalone/Cargo.toml`           |
 | The one file that picks what drives the loop                      | `modules/frontends/pill_standalone/src/posture.rs`       |
 | The `std` DLL copy a development build stages                     | `modules/frontends/build_support/stage_std_dylib.rs`     |
-| The Cargo profiles                                                | `modules/Cargo.toml`                                     |
+| The Cargo configs                                                | `modules/Cargo.toml`                                     |
 | The software renderer's preview in a standalone build             | `modules/hosting/pill_player/src/frame_blit.rs`          |
 | How a shipped program starts                                      | `modules/hosting/pill_player/src/static_project.rs`      |
 
