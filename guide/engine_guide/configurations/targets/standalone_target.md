@@ -110,7 +110,7 @@ When the build succeeds, it prints a report: the project's name, version and aut
 
 Seven steps, all run by `devops/core/build.py`. Each one exists because something a development run does at startup has to happen before cargo runs instead. Steps 2, 3, 5 and 6 are the ones every shipping build shares; [How does shipping mode build a project?](../build_configurations.md#how-does-shipping-mode-build-a-project) explains them.
 
-1. **Ask the settings resolver what the build is.** `standalone` names no board, so the build has no target triple, and cargo builds for the machine it runs on. No capability check runs, because there is no render profile to check against.
+1. **Ask the settings resolver what the build is.** `standalone` names no embedded device config, so the build has no target triple, and cargo builds for the machine it runs on. No capability check runs, because there is no render profile to check against.
 2. **Bake the settings.** The resolver resolves the project's settings for the build target and writes them to `build/build_meta/resolved_settings.json`. Any problem with a value stops the build here.
 3. **Generate the shipping bundle.** `generate_shipping_bundle.py` writes `build/pill_shipping_bundle/`, a crate that lists the project and every enabled extension as ordinary dependencies, with the baked settings inside. Its build script packs the project's `res/` and every module's `res/` into one asset pack.
 4. **Build the C# side**, only for a C# project, with `dotnet build` or `dotnet publish`.
@@ -124,7 +124,7 @@ Seven steps, all run by `devops/core/build.py`. Each one exists because somethin
 
 The project's renderer, picked by the same rules as in a development run: `host.renderer`, or else the one enabled module that names a rendering data crate. [How does Pill pick the renderer?](../../rendering/renderers_split.md#how-does-pill-pick-the-renderer) has the rules.
 
-Most projects draw with the **GPU renderer**. A project that enables the **software renderer** draws with it in a standalone build too, as a preview of a board: the renderer draws at the display's size, and its finished picture, the **display frame**, is stretched over the window. In a standalone build the display is 240x240 unless `engine.display_size` names another size, or `PILL__ENGINE__DISPLAY_SIZE=240,280` overrides it for one run (see [How large is the display?](../../rendering/software_renderer.md#how-large-is-the-display)).
+Most projects draw with the **GPU renderer**. A project that enables the **software renderer** draws with it in a standalone build too, as a preview of an embedded device: the renderer draws at the display's size, and its finished picture, the **display frame**, is stretched over the window. In a standalone build the display is 240x240 unless `engine.display_size` names another size, or `PILL__ENGINE__DISPLAY_SIZE=240,280` overrides it for one run (see [How large is the display?](../../rendering/software_renderer.md#how-large-is-the-display)).
 
 The preview only shows on Windows. The stretch calls Windows' GDI directly rather than through a crate, and no other platform has an implementation yet. On Linux and macOS the software renderer still draws every update, but the window stays blank.
 
@@ -149,7 +149,7 @@ A standalone build reads the `standalone` part of `build_target_overrides:`. The
 
 An overlay changes what the baked settings carry: module settings and the `host`, `engine` and `editor` settings. Some things it cannot change:
 
-- **The board.** A `device:` block under `standalone` is refused when the file is read.
+- **The embedded device config.** A `device:` block under `standalone` is refused when the file is read.
 - **The module list, the renderer's build options, `host.logging`, `engine.debug_draw`, `engine.frame_breakdown` and `engine.startup_scene`.** The bundle generator reads these from the main part of `project_settings.yaml`. An overlay that sets one of them is baked, but has no effect. [Which values does a shipped build take from somewhere else?](../project_settings.md#which-values-does-a-shipped-build-take-from-somewhere-else) lists them.
 
 ::: warning A development run never applies an overlay
@@ -221,4 +221,4 @@ At startup the executable:
 - [Frontends](frontends.md#how-does-pill-standalone-work): the executable's main loop, headless and windowed, and what happens when a run fails.
 - [Build configurations inside the engine](../build_configurations.md): the build axes, every command underneath, and the combinations that are refused.
 - [Project settings inside the engine](../project_settings.md#how-does-a-shipped-build-get-its-values): how the settings are baked and applied.
-- [Web builds](web_target.md) and [Embedded builds](embedded_target.md): the other two places a project ships to.
+- [Web builds](web_target.md) and [Embedded device builds](embedded_device_target.md): the other two places a project ships to.

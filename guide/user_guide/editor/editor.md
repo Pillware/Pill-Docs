@@ -52,7 +52,7 @@ Open `http://localhost:8000` in a browser that supports WebGPU. The web version 
 
 ## How do I edit my project's settings in the editor?
 
-Open the **Project Settings** tab. It lists every setting your project, the engine, the host, the editor and the loaded modules declare, with the value in effect and where that value came from: the default, `project_settings.yaml`, `project_settings.local.yaml`, an environment variable, a board, or one of your build targets.
+Open the **Project Settings** tab. It lists every setting your project, the engine, the host, the editor and the loaded modules declare, with the value in effect and where that value came from: the default, `project_settings.yaml`, `project_settings.local.yaml`, an environment variable, an embedded device config, or one of your build targets.
 
 An edit does not change what the run uses until the file it writes is re-read, but the tab always shows the resolved value, so a write to a build target shows the value a shipped build would use.
 
@@ -68,13 +68,13 @@ Pick a **layer** at the top of the tab. A layer is one of:
 
 Each layer is offered twice: once for `project_settings.yaml` and once for the local override, which is marked `(local)` and never commits. `Set` writes the row's value into the picked layer, and `Reset` removes the key from that layer's file. Both keep every other byte of the file: comments, blank lines and key order.
 
-A capability row - what a board's processor can draw - is read-only, and its source reads `board <name>`.
+A capability row - what an embedded device's processor can draw - is read-only, and its source reads `embedded_device <name>`.
 
 ### How do I manage build targets?
 
 The **Build targets** section lists the targets the picked file holds, grouped by frontend. Each row has:
 
-- a **board** picker, on an embedded target, listing the folders under `modules/frontends/pill_embedded/res/board_configs/`
+- an **embedded device config** picker, on an embedded device target, listing the folders under `modules/frontends/pill_embedded/res/embedded_device_configs/`
 - a **rename** control, which keeps everything inside the target
 - a **delete** control, which takes the comment above the target with it
 

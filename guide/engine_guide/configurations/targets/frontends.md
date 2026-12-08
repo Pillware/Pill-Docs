@@ -4,7 +4,7 @@
 
 A frontend is the executable that runs a project on one platform. It owns that platform's events and main loop, and every update it asks the rest of Pill to run the project.
 
-Pill has five frontends: `pill_standalone` for Windows, Linux and macOS, on a desktop or a server; `pill_web` for the web; `pill_web_editor` for the web editor; `pill_editor` for the desktop editor; and `pill_embedded` for a microcontroller board.
+Pill has five frontends: `pill_standalone` for Windows, Linux and macOS, on a desktop or a server; `pill_web` for the web; `pill_web_editor` for the web editor; `pill_editor` for the desktop editor; and `pill_embedded` for an embedded device.
 
 ## At a glance
 
@@ -14,7 +14,7 @@ Pill has five frontends: `pill_standalone` for Windows, Linux and macOS, on a de
 | `pill_web`        | Web browser           | Shipping only (no hot reload) | A canvas on the page       |
 | `pill_web_editor` | Web browser           | Shipping only (no hot reload) | Two stacked canvases       |
 | `pill_editor`     | Desktop               | Development only              | The editor's own windows   |
-| `pill_embedded`   | Microcontroller board | Shipping only (no hot reload) | A board display, or headless |
+| `pill_embedded`   | Embedded device | Shipping only (no hot reload) | An embedded device display, or headless |
 
 ```
         frontend  (window or display, events, main loop)
@@ -28,9 +28,9 @@ Pill has five frontends: `pill_standalone` for Windows, Linux and macOS, on a de
 
 Frontends keep everything platform-specific out of the engine.
 
-A program under an operating system, a page in a browser and a microcontroller board need completely different main loops. Under an operating system, the program runs its own loop and asks the operating system for events, with a window on a desktop or headless on a server. In a browser, the page owns the loop and the program only gets control back between animation frames. On a board, the program runs its own loop and paces it, because the board has no window system to hand the loop to.
+A program under an operating system, a page in a browser and an embedded device need completely different main loops. Under an operating system, the program runs its own loop and asks the operating system for events, with a window on a desktop or headless on a server. In a browser, the page owns the loop and the program only gets control back between animation frames. On an embedded device, the program runs its own loop and paces it, because the embedded device has no window system to hand the loop to.
 
-If the engine handled this itself, every part of it would need to know which platform it runs on. Instead, the engine and the player know nothing about windows, browsers or boards. Each frontend handles its own platform and talks to the rest of Pill through one small interface.
+If the engine handled this itself, every part of it would need to know which platform it runs on. Instead, the engine and the player know nothing about windows, browsers or embedded devices. Each frontend handles its own platform and talks to the rest of Pill through one small interface.
 
 ## How does a frontend drive Pill?
 
@@ -157,24 +157,24 @@ A project that draws with the software renderer gets one more step: after each u
 
 ## How does `pill_embedded` work?
 
-`pill_embedded` runs a shipping-mode project on a microcontroller board, on top of the board's SDK. ESP-IDF is the only SDK today, and the program built for it is `espidf`. The project, its extensions and its assets, plus the renderer when the `rendering` feature is on, are linked into one image, which is flashed onto the board.
+`pill_embedded` runs a shipping-mode project on an embedded device, on top of the embedded device's SDK. ESP-IDF is the only SDK today, and the program built for it is `espidf`. The project, its extensions and its assets, plus the renderer when the `rendering` feature is on, are linked into one image, which is flashed onto the embedded device.
 
-It differs from `pill_standalone` in what a board does not have:
+It differs from `pill_standalone` in what an embedded device does not have:
 
 - **No window.** The renderer is attached to the display the project registered, without a window. The software renderer draws each update and hands the finished picture, a **display frame**, to that display. A project that registers no display runs headless.
 - **No input.** The frontend hands the player no input events. A project that needs a button reads it itself.
 - **No development mode.** There is no hot reload, no hot patch and no editor, so the image only ever runs shipping code.
 - **Its own main loop.** After each update, the loop sleeps for what is left of a 60 frames per second budget. It always sleeps at least one FreeRTOS tick, even when an update ran over budget, so the idle task gets to run and reset the watchdog.
 
-A failed update is logged and the loop continues. A failed start prints its report once and then sleeps forever, because returning from `main` would restart the board.
+A failed update is logged and the loop continues. A failed start prints its report once and then sleeps forever, because returning from `main` would restart the embedded device.
 
 ::: details How is the crate organized?
 The shared run in `src/lib.rs` does the start-up, the check that the image declared components and systems, the display attach (when the `rendering` feature is on) and the update loop. Each SDK adds one program under `src/bin/` that supplies what only that SDK knows: the entry point, the worker pool, the frame pacing, and the free heap and float cost measurements.
 
-The crate is its own Cargo workspace, outside the host workspace, because its only code needs an embedded SDK and no host build may resolve one.
+The crate is its own Cargo workspace, outside the host workspace, because its only code needs an embedded device SDK and no host build may resolve one.
 :::
 
-For the full description, see [Embedded builds](embedded_target.md).
+For the full description, see [Embedded device builds](embedded_device_target.md).
 
 ## Where does `pill_editor` fit?
 
@@ -242,9 +242,9 @@ cargo run --package pill_standalone                        # headless, developme
 cargo run --package pill_standalone --features rendering   # windowed, development mode
 ```
 
-An embedded build needs ESP-IDF 5.1.3 with its environment exported in the same shell, and the espup `esp` toolchain, so it has no `cargo run` line here. [Embedded builds](embedded_target.md) covers the setup, the build command and the flash step.
+An embedded device build needs ESP-IDF 5.1.3 with its environment exported in the same shell, and the espup `esp` toolchain, so it has no `cargo run` line here. [Embedded device builds](embedded_device_target.md) covers the setup, the build command and the flash step.
 
-Shipping mode is covered in [Build configurations](../build_configurations.md). What a shipping-mode build produces for each place a project runs is in [Standalone builds](standalone_target.md), [Web builds](web_target.md) and [Embedded builds](embedded_target.md).
+Shipping mode is covered in [Build configurations](../build_configurations.md). What a shipping-mode build produces for each place a project runs is in [Standalone builds](standalone_target.md), [Web builds](web_target.md) and [Embedded device builds](embedded_device_target.md).
 
 **Features.** `modules/frontends/pill_standalone/Cargo.toml` has `development` and `shipping`, exactly one per build, plus `rendering`, `profiling`, `profiling-fine`, `metrics` and `dev-logs`. Hot reload, hot patching and asset hot reload are switched in the project's `host:` settings, not by features. The build script refuses `development` in every Cargo profile except `debug`, so a build in any other profile is always a shipping-mode build. A shipping-mode build names the package instead of building the whole workspace; [What does Pill refuse?](../build_configurations.md#what-does-pill-refuse) explains why.
 
@@ -259,9 +259,9 @@ Shipping mode is covered in [Build configurations](../build_configurations.md). 
 - `modules/frontends/pill_standalone/build.rs`: the refusal of `development` outside `debug`, and the `std` DLL a development build needs beside it.
 - `modules/frontends/pill_web/src/lib.rs`: the web frontend: start-up, the asset pack download and the update loop.
 - `modules/frontends/pill_web/src/canvas_presenter.rs`: how the software renderer's display frames reach the canvas.
-- `modules/frontends/pill_embedded/src/lib.rs`: the shared embedded run: start-up, display attach and the update loop.
+- `modules/frontends/pill_embedded/src/lib.rs`: the shared embedded device run: start-up, display attach and the update loop.
 - `modules/frontends/pill_embedded/src/bin/espidf_target.rs`: the ESP-IDF entry point, worker pool, frame pacing and heap probe.
-- `modules/frontends/pill_embedded/res/board_configs/`: one folder per supported board.
+- `modules/frontends/pill_embedded/res/embedded_device_configs/`: one folder per supported embedded device config.
 - `modules/frontends/pill_input/`: input translation and gamepads.
 - `modules/editor/pill_editor/`: the editor frontend.
 - `modules/hosting/pill_player/src/runtime.rs`: the `FrameDriver` and `WindowedFrameDriver` interfaces.

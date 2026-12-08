@@ -16,7 +16,7 @@ Pill reads a few environment variables to find the project, override a project s
 | C# projects                  | `PILL__HOST__CSHARP_PROFILE`, `PILL_WAIT_FOR_MANAGED_DEBUGGER`, `DOTNET_ROOT`, `ECS_DOTNET_HOSTFXR`                        | C# projects                  |
 | Engine tuning and debugging  | `ENGINE_ERROR_MACRO_DEBUG`, `ENGINE_ERROR_MACRO_DEBUG_DIR`                                                                 | engine developers            |
 | Test and diagnostic switches | `PILL_SECOND_VIEW`, `PILL_TEST_PANEL_SLOW`, `PILL_BENCH_ENTITIES`, `PILL_WEB_BROWSER`, …                                   | the test suites              |
-| Builds                       | `PILL_ARTIFACTS_DIR`, `IDF_PATH`, `PILL_EMBEDDED_TARGET_DIR`, …                                                            | shipping builds              |
+| Builds                       | `PILL_ARTIFACTS_DIR`, `IDF_PATH`, `PILL_EMBEDDED_DEVICE_TARGET_DIR`, …                                                            | shipping builds              |
 | Set internally               | `ECS_CSHARP_PROJECT_*`, `PILL_HOST_*`, Cargo's own variables                                                               | nobody; Pill sets them       |
 
 Log levels are not environment variables. They come from the `logging:` key in `project_settings.yaml`.
@@ -80,7 +80,7 @@ the key has none.
 
 The variable wins over both settings files. It is the last layer in
 [Which layers does a build read?](project_settings.md#which-layers-does-a-build-read), which includes the build
-target and board layers. A name that matches no declared setting is reported as a warning, with the closest
+target and embedded device config layers. A name that matches no declared setting is reported as a warning, with the closest
 declared setting suggested; `host.strict_settings: true` turns that warning into an error. A value of the wrong
 type, or outside the range the setting declares, is reported the same way.
 
@@ -115,7 +115,7 @@ in several steps, or use `PILL__HOST__WATCH_DEBOUNCE_MS` for one run.
 | ------------- | ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `PILL_SLANGC` | a path to `slangc` | The shader compiler to use. Without it, Pill uses the first `slangc` on `PATH`. A compiler inside the project's working folder is refused, so a project cannot ship its own compiler for the cook to run |
 
-The present mode, GPU profiling and the software renderer's size away from a board are settings:
+The present mode, GPU profiling and the software renderer's size away from an embedded device are settings:
 `engine.present_mode`, `engine.gpu_profiling` and `engine.display_size`. Set them in `project_settings.yaml`, or
 for one run with `PILL__ENGINE__PRESENT_MODE`, `PILL__ENGINE__GPU_PROFILING` and `PILL__ENGINE__DISPLAY_SIZE`, as
 in `PILL__ENGINE__DISPLAY_SIZE=240,280`. A shipped build bakes them at build time.
@@ -172,7 +172,7 @@ Do not set these yourself. Pill sets them for its own use:
 | -------------------------------------------------------- | ---------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
 | `ECS_CSHARP_PROJECT_DIR`, `ECS_CSHARP_PROJECT_ASSEMBLY`  | the C# bridge, before .NET starts                    | tell the C# runtime which project assembly to load                                                       |
 | `PILL_HOST_PROFILE_DIRECTORY`, `PILL_HOST_TARGET_TRIPLE` | the development host's build script, at compile time | record the host's Cargo profile and target, so the modules it builds match it                            |
-| `PILL_EMBEDDED_BOARD`, `MCU`                             | an embedded build                                    | the target's board and its chip, for the project's build script and ESP-IDF; a hand-set value is ignored |
+| `PILL_EMBEDDED_DEVICE_CONFIG`, `MCU`                             | an embedded device build                                    | the target's embedded device config and its chip, for the project's build script and ESP-IDF; a hand-set value is ignored |
 | `PILL_UNSET_SWITCH_FOR_TESTS`                            | nobody                                               | a name the unit tests read to check what an unset switch means                                           |
 | `CARGO_MANIFEST_DIR`, `OUT_DIR`, `PROFILE`, `RUSTC`, …   | Cargo                                                | read by build scripts                                                                                    |
 
@@ -185,11 +185,11 @@ Only a build reads these, never a running program:
 | Variable                                                 | Read by              | What it does                                                                                                                                                                  |
 | -------------------------------------------------------- | -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `PILL_ARTIFACTS_DIR`                                     | every shipping build | The folder the output is copied to, instead of a new dated one; see [How does shipping mode build a project?](build_configurations.md#how-does-shipping-mode-build-a-project) |
-| `IDF_PATH`, `ESP_IDF_PATH`                               | an embedded build    | The ESP-IDF to build against, set by ESP-IDF's export script. The build stops at once when neither is set                                                                     |
-| `PILL_EMBEDDED_TARGET_DIR`, `ESP_IDF_SDKCONFIG_DEFAULTS` | an embedded build    | cargo's output folder and the ESP-IDF settings file; [Configuration](targets/embedded_target.md#configuration) in the embedded builds page describes each one                 |
+| `IDF_PATH`, `ESP_IDF_PATH`                               | an embedded device build    | The ESP-IDF to build against, set by ESP-IDF's export script. The build stops at once when neither is set                                                                     |
+| `PILL_EMBEDDED_DEVICE_TARGET_DIR`, `ESP_IDF_SDKCONFIG_DEFAULTS` | an embedded device build    | cargo's output folder and the ESP-IDF settings file; [Configuration](targets/embedded_device_target.md#configuration) in the embedded device builds page describes each one                 |
 
-The target's board reaches the project's build script as `PILL_EMBEDDED_BOARD`, and `MCU` names the board's chip.
-An embedded build writes both; a value set by hand is ignored, with a printed notice.
+The target's embedded device config reaches the project's build script as `PILL_EMBEDDED_DEVICE_CONFIG`, and `MCU` names the embedded device's chip.
+An embedded device build writes both; a value set by hand is ignored, with a printed notice.
 
 ## Where is this in the code?
 
@@ -198,7 +198,7 @@ An embedded build writes both; a value set by hand is ignored, with a printed no
 - `modules/hosting/pill_development_host/src/project_settings.rs` - the `host.watch_debounce_ms`, `engine.present_mode`, `engine.display_size`, `engine.gpu_profiling` and `engine.parallel_slice_size` declarations.
 - `modules/hosting/pill_development_host/src/watchers/shared.rs` - the atomic the `host.watch_debounce_ms` value sets.
 - `modules/hosting/pill_player/src/engine_settings.rs` - applying the present mode, display size, GPU profiling and slice size.
-- `devops/core/build.py` and `devops/core/web.py` - `PILL_ARTIFACTS_DIR`; `build.py` also reads and writes the embedded build's variables.
+- `devops/core/build.py` and `devops/core/web.py` - `PILL_ARTIFACTS_DIR`; `build.py` also reads and writes the embedded device build's variables.
 - `modules/editor/pill_editor_core/src/preferences.rs` - the editor's startup preferences and the state folder.
 - `modules/editor/pill_editor/src/` - the `PILL_EDITOR_*` test switches.
 - `modules/csharp/pill_csharp_bridge/src/csharp_runtime.rs` and `modules/csharp/pill_csharp_runtime/src/LoaderInterop.cs` - the .NET variables.

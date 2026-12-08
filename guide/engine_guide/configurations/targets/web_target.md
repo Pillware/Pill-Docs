@@ -144,7 +144,7 @@ What differs between the two commands is which settings are resolved:
 - `pill.py build --build-target web` reads the `web` part of `build_target_overrides:`: the `general` overlay, and the named target when the command names one, such as `web.mobile`.
 - `pill.py run --web` reads only the base settings, the same ones a development run uses. It never reads `project_settings.local.yaml`, and it refuses `--local_project_settings`, as it refuses `--headless`.
 
-A `device:` block under `web` is refused when the file is read, because a web build has no board.
+A `device:` block under `web` is refused when the file is read, because a web build has no embedded device config.
 
 ## Exceptions and limitations
 
@@ -179,4 +179,4 @@ A `device:` block under `web` is refused when the file is read, because a web bu
 
 - [Frontends](frontends.md#how-does-pill-web-work): how the module starts in the page, and how each update reaches the project.
 - [Build configurations inside the engine](../build_configurations.md#a-web-build): the exact commands a web build runs.
-- [Standalone builds](standalone_target.md) and [Embedded builds](embedded_target.md): the other two places a project ships to.
+- [Standalone builds](standalone_target.md) and [Embedded device builds](embedded_device_target.md): the other two places a project ships to.

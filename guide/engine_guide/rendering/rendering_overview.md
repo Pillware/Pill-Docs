@@ -149,18 +149,18 @@ The project depends only on the data crate. It names `MeshRendererComponent` and
 
 ## Why are there two renderers?
 
-Because some targets have a graphics card and some do not. A program on Windows, Linux or macOS, or a web page, draws with the GPU. A microcontroller board has no GPU at all, so it draws on the processor into a small display.
+Because some targets have a graphics card and some do not. A program on Windows, Linux or macOS, or a web page, draws with the GPU. An embedded device has no GPU at all, so it draws on the processor into a small display.
 
 Both renderers implement the same renderer contract and read the same render frame, so the same project draws on both. A project enables exactly one of them.
 
 | Question                    | GPU renderer (`pill_renderer`)                  | Software renderer (`pill_software_renderer`)                   |
 | --------------------------- | ----------------------------------------------- | -------------------------------------------------------------- |
 | Draws with                  | the graphics card, through wgpu                 | the processor, one triangle at a time                          |
-| Runs on                     | Windows, Linux, macOS and the web               | an ESP32 board, and a window as a preview of the board         |
+| Runs on                     | Windows, Linux, macOS and the web               | an ESP32 embedded device, and a window as a preview of the embedded device         |
 | Draws into                  | a window or a browser canvas                    | an RGB565 framebuffer at the display's resolution                |
 | Runs a material's shader as | WGSL on the GPU                                 | Rust code generated from the shader, on the processor          |
-| What limits it              | what the GPU offers                             | the board's render profile: tiers, memory, kinds of pass       |
-| Extras                      | post-processing, sky, hardware ray tracing, several windows | flat, Gouraud or per-pixel shading, chosen per material and board |
+| What limits it              | what the GPU offers                             | the embedded device config's render profile: tiers, memory, kinds of pass       |
+| Extras                      | post-processing, sky, hardware ray tracing, several windows | flat, Gouraud or per-pixel shading, chosen per material and embedded device config |
 
 [The GPU renderer](renderer.md) and [The software renderer](software_renderer.md) describe each one from the inside.
 
@@ -207,7 +207,7 @@ The rendering pages use these words in one sense only. The [shared vocabulary](.
 | **pass chain**           | the ordered passes a renderer runs every update, resolved from the selected pipeline asset    |
 | **overlay**              | what is drawn after the pass chain: debug lines, outlines, the grid, the gizmo                |
 | **shading tier**         | how often the software renderer runs a material's shader: per triangle, per corner, per pixel |
-| **render profile**       | what one board's software renderer may draw                                                   |
+| **render profile**       | what one embedded device config's software renderer may draw                                                   |
 
 ## Where should I read next?
 

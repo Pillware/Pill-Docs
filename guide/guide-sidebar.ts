@@ -157,7 +157,7 @@ export const guideSidebarItems: DefaultTheme.SidebarItem[] = [
               { "text": "Frontends", "link": "/guide/engine_guide/configurations/targets/frontends" },
               { "text": "Standalone builds", "link": "/guide/engine_guide/configurations/targets/standalone_target" },
               { "text": "Web builds", "link": "/guide/engine_guide/configurations/targets/web_target" },
-              { "text": "Embedded builds", "link": "/guide/engine_guide/configurations/targets/embedded_target" }
+              { "text": "Embedded device builds", "link": "/guide/engine_guide/configurations/targets/embedded_device_target" }
             ]
           }
         ]

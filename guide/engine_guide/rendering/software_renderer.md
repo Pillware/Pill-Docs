@@ -2,9 +2,9 @@
 
 ## Summary
 
-The software renderer, `pill_software_renderer`, draws the render frame on the processor, one triangle at a time, into an **RGB565 framebuffer** at the display's resolution. It links no graphics library and no windowing library, so it runs on a board with no GPU, such as an ESP32 driving a small display.
+The software renderer, `pill_software_renderer`, draws the render frame on the processor, one triangle at a time, into an **RGB565 framebuffer** at the display's resolution. It links no graphics library and no windowing library, so it runs on an embedded device with no GPU, such as an ESP32 driving a small display.
 
-It reads the same render frame as the GPU renderer and fills it with the same shared code, so the same project draws on both. What changes is how much it can afford. A board's **render profile** decides which shading tiers, which kinds of pass and how much memory the renderer may use. Outside a board, the same renderer runs as a preview of the board, with its display frame enlarged into a window.
+It reads the same render frame as the GPU renderer and fills it with the same shared code, so the same project draws on both. What changes is how much it can afford. An embedded device config's **render profile** decides which shading tiers, which kinds of pass and how much memory the renderer may use. Outside an embedded device, the same renderer runs as a preview of the embedded device, with its display frame enlarged into a window.
 
 This page assumes you have read [How each update is drawn](frame_drawing.md). [Why rendering is split into crates and renderers](renderers_split.md#what-is-a-render-profile) explains render profiles and the capability check.
 
@@ -25,20 +25,20 @@ This page assumes you have read [How each update is drawn](frame_drawing.md). [W
         │
         ▼
   RGB565 framebuffer ──► display_frame ──► a window (preview)
-                                     └─► the project's display output (board)
+                                     └─► the project's display output (embedded device)
 ```
 
 ## Why does a second renderer exist?
 
-So that a project can run on a board that has no GPU. A microcontroller like the ESP32 has a few hundred kilobytes of RAM, no graphics hardware and, on some chips, no floating point unit. wgpu cannot run there.
+So that a project can run on an embedded device that has no GPU. An embedded device like the ESP32 has a few hundred kilobytes of RAM, no graphics hardware and, on some chips, no floating point unit. wgpu cannot run there.
 
-The software renderer implements the same renderer contract as the GPU renderer and names the same data crate, so a project does not change to move between them. It needs nothing a board lacks:
+The software renderer implements the same renderer contract as the GPU renderer and names the same data crate, so a project does not change to move between them. It needs nothing an embedded device lacks:
 
 - **no graphics library and no window**: it writes pixels into its own buffer;
 - **no build script**: it builds for any target Rust builds for;
 - **no allocation per triangle or per pixel**: its big buffers are sized once.
 
-In a window it serves a second purpose: it shows what the board will draw, at the board's resolution, without flashing a board.
+In a window it serves a second purpose: it shows what the embedded device will draw, at the embedded device's resolution, without flashing an embedded device.
 
 ## How does it draw a triangle?
 
@@ -70,16 +70,16 @@ A **shading tier** says how often the renderer runs a material's shader. More of
 The tier a material draws at comes from three places:
 
 1. **The material asks** through its `software_tier` slot: the cheapest tier it still looks right at. A material that does not ask uses the renderer's tier.
-2. **The render profile caps it.** A board without a floating point unit allows only `flat` and `gouraud`.
-3. **The renderer's own tier** is the profile's `default_tier`. A material never draws finer than it.
+2. **The render profile caps it.** An embedded device without a floating point unit allows only `flat` and `gouraud`.
+3. **The renderer's own tier** is the profile's `default_tier`. A material the plan does not name never draws finer than it.
 
-The renderer applies these three rules itself, wherever it runs. The capability check also plans each material's tier at build time and reports it, but the board does not read that plan yet, so the two can differ (see [What does the capability check do?](renderers_split.md#what-does-the-capability-check-do)).
+The renderer applies these three rules itself, wherever it runs. The capability check also plans each material's tier at build time and reports it; the shipped image carries that plan, and the renderer follows it, so the check and the draw agree (see [What does the capability check do?](renderers_split.md#what-does-the-capability-check-do)).
 
-> **Example:** a material sets `software_tier` to per pixel, because it has a normal map. On an ESP32-S3 board, which allows all three tiers, it draws per pixel if the build's `default_tier` is `per_pixel`. On an ESP32-C6, which allows only `flat` and `gouraud`, the check caps it to Gouraud (`tier_capped`) and the build prints a warning; if the build sets `on_unsupported: refuse`, the build stops instead. On the board, the material then draws at Gouraud only when the build raises `default_tier` to `gouraud`. With the C6's default, `flat`, it draws flat.
+> **Example:** a material sets `software_tier` to per pixel, because it has a normal map. On an ESP32-S3 embedded device, which allows all three tiers, the plan keeps it at per pixel. On an ESP32-C6, which allows only `flat` and `gouraud`, the check caps it to Gouraud (`tier_capped`) and the build prints a warning; if the build sets `on_unsupported: refuse`, the build stops instead. The plan names Gouraud for that material, so the embedded device draws it at Gouraud even when the profile's `default_tier` is `flat`. A material the plan does not name still draws at the default.
 
 ## How do shaders run on the processor?
 
-As Rust code generated from the shader's WGSL. A GPU runs WGSL itself, but a processor needs ordinary compiled code, and a board cannot carry a shader compiler.
+As Rust code generated from the shader's WGSL. A GPU runs WGSL itself, but a processor needs ordinary compiled code, and an embedded device cannot carry a shader compiler.
 
 ```text
  HLSL source ──slangc──► WGSL ──pill_shader_translator (naga, on your machine)──► Rust module
@@ -100,7 +100,7 @@ A shader that reads derivatives (`dpdx`, `dpdy`) cannot be shaded one pixel at a
 
 ### Can a project's own shader run on the software renderer?
 
-Not on a board yet. The capability check marks a material that uses a project's own shader with the `project_shader_to_default` fallback, which is allowed by default, and the material draws without its shader, at the flat tier. The fallback's name tells the build log why.
+Not on an embedded device yet. The capability check marks a material that uses a project's own shader with the `project_shader_to_default` fallback, which is allowed by default, and the material draws without its shader, at the flat tier. The fallback's name tells the build log why.
 
 In a development run, the `interpreter` build option can run some of them (see the next section).
 
@@ -110,7 +110,7 @@ The interpreter runs a shader from its WGSL text, on the processor, without gene
 
 A built-in's generated code only matches the text it was generated from. Edit the built-in shader, and the generated code is out of date until someone runs the translator again. With the interpreter on, a built-in whose text changed is parsed and evaluated from its new text instead, so the edit shows up without a build. A project's own shader can run through it too, when its vertex stage is the shared default one, because the renderer knows that stage's inputs.
 
-The interpreter parses WGSL with naga, and a board must never carry naga. So it is a **build option**, off by default:
+The interpreter parses WGSL with naga, and an embedded device must never carry naga. So it is a **build option**, off by default:
 
 ```yaml
 modules:
@@ -123,9 +123,9 @@ That turns on the renderer's `interpreter` cargo feature, which links the `pill_
 
 ### Why is the software renderer's folder made of several crates?
 
-Because a board must compile only what it runs, and two of the crates link naga. Each crate sits in `modules/extensions/rendering/pill_software_renderer/modules/runtime/`:
+Because an embedded device must compile only what it runs, and two of the crates link naga. Each crate sits in `modules/extensions/rendering/pill_software_renderer/modules/runtime/`:
 
-| Crate                            | Folder                      | What it is                                                     | In a board build                             |
+| Crate                            | Folder                      | What it is                                                     | In an embedded device build                             |
 | -------------------------------- | --------------------------- | -------------------------------------------------------------- | -------------------------------------------- |
 | `pill_software_renderer`         | `runtime/core`              | the renderer: rasterizer, tiers, targets, texture cache, UI    | yes                                          |
 | `pill_software_renderer_profile` | `runtime/profile`           | the render profile, the fallbacks and the check's logic        | yes                                          |
@@ -170,7 +170,7 @@ Through `PillRenderer::display_frame`, which returns the finished pixels: packed
 
 **In the browser**, `pill_web` widens each pixel to RGBA bytes and draws them into a canvas at the display's size, which it then stretches over the page's canvas without smoothing. It logs `[web] showing the renderer's frames on the canvas` once, at the first frame, and `[web] the renderer's frames cannot be shown on the canvas` once instead when the blit cannot be made, such as when another kind of context already holds the canvas.
 
-**On a board**, there is no window. The project inserts a `DisplayOutputSlot` resource holding its own display driver, and the player hands each finished frame to it. The project owns the output because it chose the display and wired it, so the player names no display, no bus and no SDK. The output declares what differs from one display to the next:
+**On an embedded device**, there is no window. The project inserts a `DisplayOutputSlot` resource holding its own display driver, and the player hands each finished frame to it. The project owns the output because it chose the display and wired it, so the player names no display, no bus and no SDK. The output declares what differs from one display to the next:
 
 - **The byte order** its display reads a pixel in. The ST7789 reads the high byte first, while the ESP32 stores a `u16` low byte first. The renderer stores its pixels in the display's order, so the driver sends the frame's memory as it is, by DMA, without swapping every pixel.
 - **Whether a frame is still being sent** when `begin_present` returns. An output that can send by DMA starts the transfer and returns, and the player waits in `finish_present` only when the renderer is about to draw into the same pixels again.
@@ -180,7 +180,7 @@ With **double buffering**, the renderer alternates between two framebuffers, so 
 
 ### How large is the display?
 
-On a board, the display is the size of the `DisplayOutputSlot` the project registered. Everywhere else, it starts at 240x240, the ST7789 display the first board build targets, and the project's `engine.display_size` setting changes it. A value that is not two positive whole numbers is ignored, so a typo leaves the default display rather than a buffer with no pixels. The render profile's `max_resolution` still caps the surface.
+On an embedded device, the display is the size of the `DisplayOutputSlot` the project registered. Everywhere else, it starts at 240x240, the ST7789 display the first embedded device build targets, and the project's `engine.display_size` setting changes it. A value that is not two positive whole numbers is ignored, so a typo leaves the default display rather than a buffer with no pixels. The render profile's `max_resolution` still caps the surface.
 
 The window's size never changes the display. Resizing the window only stretches the same frame, which is what a preview needs: the picture looks the same on the display and in a 960x960 window.
 
@@ -204,26 +204,26 @@ The renderer fills the same `RenderMetrics` as the GPU renderer, plus counters a
 - **`triangles`**: the triangles the rasterizer took in.
 - **`pixels_visited`**, **`pixels_covered`**, **`pixels_written`**: the pixels the pixel loop looked at, the ones inside a triangle, and the ones that passed the depth test. With exact spans, visited equals covered; a gap between them is wasted work.
 
-On a board, the player adds its own sections around the draw: waiting for the display, the draw, and handing the frame over. On a board those three set the frame rate.
+On an embedded device, the player adds its own sections around the draw: waiting for the display, the draw, and handing the frame over. On an embedded device those three set the frame rate.
 
 To run the renderer's own example project in a window, from the repository root:
 
 ```powershell
 $env:PILL__ENGINE__DISPLAY_SIZE = "240,280"
-python devops/tools/pill.py run modules/extensions/rendering/pill_software_renderer/examples/embedded_display
+python devops/tools/pill.py run modules/extensions/rendering/pill_software_renderer/examples/embedded_device_display
 ```
 ```cmd
 set PILL__ENGINE__DISPLAY_SIZE=240,280
-python devops/tools/pill.py run modules/extensions/rendering/pill_software_renderer/examples/embedded_display
+python devops/tools/pill.py run modules/extensions/rendering/pill_software_renderer/examples/embedded_device_display
 ```
 ```bash
 export PILL__ENGINE__DISPLAY_SIZE="240,280"
-python devops/tools/pill.py run modules/extensions/rendering/pill_software_renderer/examples/embedded_display
+python devops/tools/pill.py run modules/extensions/rendering/pill_software_renderer/examples/embedded_device_display
 ```
 
 The same value can be written as `engine.display_size: [240, 280]` in `project_settings.yaml`. A shipped build bakes it at build time, so a program reads no environment variable for it at runtime.
 
-`embedded_display` is a complete project, a textured quad, a light, a UI panel and debug lines, that enables `pill_rendering` and `pill_software_renderer` and nothing else.
+`embedded_device_display` is a complete project, a textured quad, a light, a UI panel and debug lines, that enables `pill_rendering` and `pill_software_renderer` and nothing else.
 
 ## Where does each part live?
 
@@ -249,12 +249,12 @@ All paths below are inside `modules/extensions/rendering/pill_software_renderer/
 | The translator and `pill_shader_check`                 | `runtime/shader_translator/src/`                                                        |
 | The interpreter                                        | `runtime/dev_interpreter/src/`                                                          |
 | The window blit                                        | `modules/hosting/pill_player/src/frame_blit.rs`                                         |
-| Drawing for a board's display                            | `modules/hosting/pill_player/src/display_rendering.rs`                                    |
+| Drawing for an embedded device's display                            | `modules/hosting/pill_player/src/display_rendering.rs`                                    |
 | The display output a project registers                   | `modules/rendering/pill_renderer_api/src/display_output.rs`                               |
-| Each board's render profile                            | `modules/frontends/pill_embedded/res/board_configs/<board>/pill_software_renderer.yaml` |
+| Each embedded device config's render profile                            | `modules/frontends/pill_embedded/res/embedded_device_configs/<name>/pill_software_renderer.yaml` |
 
 ## Where to read next
 
 - [Why rendering is split into crates and renderers](renderers_split.md#what-is-a-render-profile): render profiles and the capability check.
-- [Embedded builds](../configurations/targets/embedded_target.md): how an embedded build is made, and how a frame reaches the display.
+- [Embedded device builds](../configurations/targets/embedded_device_target.md): how an embedded device build is made, and how a frame reaches the display.
 - [Rendering resources](rendering_resources.md): materials, slots and shaders from the data side.

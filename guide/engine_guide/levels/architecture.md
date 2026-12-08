@@ -34,7 +34,7 @@ Four layers run inside each other, like boxes in boxes. Each layer only talks to
 └───────────────────────────────────────────────────────────────────────┘
 ```
 
-- **The frontend** is the executable. It runs the main loop, and when it has a window or a canvas it also receives the keyboard and mouse events. Pill has five: `pill_standalone` for Windows, Linux and macOS, on a desktop or a server; `pill_web` for the web; `pill_editor` and `pill_web_editor` for the editor on the desktop and on the web; and `pill_embedded` for a microcontroller board. See [Frontends](../configurations/targets/frontends.md).
+- **The frontend** is the executable. It runs the main loop, and when it has a window or a canvas it also receives the keyboard and mouse events. Pill has five: `pill_standalone` for Windows, Linux and macOS, on a desktop or a server; `pill_web` for the web; `pill_editor` and `pill_web_editor` for the editor on the desktop and on the web; and `pill_embedded` for an embedded device. See [Frontends](../configurations/targets/frontends.md).
 - **The player** (`pill_player`) creates the engine and runs one update whenever the frontend asks. It also attaches the renderer to the window and reports errors. See [`pill_player`](hosting/pill_player.md).
 - **The engine** holds all the data in a **world** and runs the code that changes it. See [The engine crates](engine.md).
 - **The modules** are the code that makes your project what it is: the **project** itself, plus the **extensions** it picked, such as physics or splines.

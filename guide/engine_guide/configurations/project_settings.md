@@ -2,7 +2,7 @@
 
 ## Summary
 
-Pill has one settings model and one resolver, and every reader of a project's settings uses them: the development host, the editor, the shipping tools and the shipped program. Modules declare their settings in code. A project writes only the values it changes, in `project_settings.yaml` and an optional local file. `resolve_layers` in `pill_engine_core` combines the declared defaults, those files, the build target, the board and the `PILL__` environment into one `ResolvedSettings`. Every value in it remembers which settings layer set it.
+Pill has one settings model and one resolver, and every reader of a project's settings uses them: the development host, the editor, the shipping tools and the shipped program. Modules declare their settings in code. A project writes only the values it changes, in `project_settings.yaml` and an optional local file. `resolve_layers` in `pill_engine_core` combines the declared defaults, those files, the build target, the embedded device config and the `PILL__` environment into one `ResolvedSettings`. Every value in it remembers which settings layer set it.
 
 A development run resolves while it runs and hands each module's manager its values. A shipped build has no settings file: the build resolves once, and the result travels inside the program as JSON.
 
@@ -13,7 +13,7 @@ This page is for people who work on the engine. For how a project uses its setti
 ```text
  declarations (Rust)                           documents (YAML) and the environment
  ───────────────────                           ────────────────────────────────────
- HOST_ / ENGINE_ / EDITOR_SETTINGS             board folder: pill_software_renderer.yaml
+ HOST_ / ENGINE_ / EDITOR_SETTINGS             embedded device config folder: pill_software_renderer.yaml
  #[derive(PillSettings)] in each module        project_settings.yaml (+ build_target_overrides)
  [package.metadata.pill.settings.build]        project_settings.local.yaml
                                                PILL__<ENTRY>__<GROUP>__<KEY>
@@ -77,7 +77,7 @@ Anything a document writes that no declaration matches is therefore a mistake: u
 
 ### Why does a shipped build carry JSON?
 
-A shipped program has no host to read a file, and a board has no file system to read it from. So the build resolves the settings and puts the result inside the program.
+A shipped program has no host to read a file, and an embedded device has no file system to read it from. So the build resolves the settings and puts the result inside the program.
 
 JSON keeps each value's exact kind: `{"integer": 3}` stays an integer, and a list stays a list. Generated Rust would have to name engine types for every value. The JSON is the resolver's own output, sources included, so a shipped program can still say where each value came from.
 
@@ -95,7 +95,7 @@ One setting is a `SettingSpec`. One settings entry's schema is a `ModuleSettings
 | `description` | One line, shown by `pill_settings list` and the editor                                                 |
 | `minimum`, `maximum` | The accepted range of a number                                                                  |
 | `timing`      | `ApplyTiming`: `Build`, `Startup` (the default) or `Live`; see [What does `timing` mean?](#what-does-timing-mean) |
-| `board_only`  | Whether only a board may set this value; see [What is a capability?](#what-is-a-capability)           |
+| `embedded_device_only`  | Whether only an embedded device config may set this value; see [What is a capability?](#what-is-a-capability)           |
 
 A table kind is for a setting whose children are data rather than declared settings. `host.logging.targets` is one: its keys are log targets, and none of them is declared.
 
@@ -195,14 +195,14 @@ Nothing in the engine schedules work by this value. What actually happens to a c
 
 ### What is a capability?
 
-A capability is a setting that states what a board's hardware can do, such as the software renderer's `tiers` or `filtering`. Its declaration calls `with_board_only()`.
+A capability is a setting that states what an embedded device's hardware can do, such as the software renderer's `tiers` or `filtering`. Its declaration calls `with_embedded_device_only()`.
 
-Only a board layer may set a capability. If a project file, the local file, a build target or a `PILL__` variable sets one, the resolver reports it, names the layer, and ignores the value. Without this rule, a project could claim hardware its board does not have, and the capability check would approve shaders the board cannot run.
+Only an embedded device config layer may set a capability. If a project file, the local file, a build target or a `PILL__` variable sets one, the resolver reports it, names the layer, and ignores the value. Without this rule, a project could claim hardware its embedded device does not have, and the capability check would approve shaders the embedded device cannot run.
 
-> **Example:** the `embedded.c6` target of `examples/cube_esp32/cube_esp32_rust` adds `tiers: [flat, gouraud, textured]` under `pill_software_renderer`. `pill_settings resolve --build-target embedded.c6` keeps the board's `["flat", "gouraud"]` and warns:
+> **Example:** the `embedded_device.esp32_c6` target of `examples/cube_esp32/cube_esp32_rust` adds `tiers: [flat, gouraud, textured]` under `pill_software_renderer`. `pill_settings resolve --build-target embedded_device.esp32_c6` keeps the embedded device's `["flat", "gouraud"]` and warns:
 >
 > ```text
-> warning: pill_software_renderer.tiers: target embedded.c6 sets a capability; only a board folder that the build names in `device.board` may set it
+> warning: pill_software_renderer.tiers: target embedded_device.esp32_c6 sets a capability; only an embedded device config folder that the build names in `device.embedded_device` may set it
 > ```
 >
 > `pill_settings baked` prints the same line as an error, and the shipping build stops, because a shipped build refuses every diagnostic.
@@ -234,13 +234,13 @@ A module's entry sits under `modules:` in the file, but its full path leaves tha
 
 ```yaml
 build_target_overrides:
-  embedded:                 # a Frontend: standalone, web or embedded
-    general:                # an Overlay every embedded build shares
-      device:               # DeviceSettings, embedded only
-        board: esp32_c6_devkitc_1_n8
+  embedded_device:                 # a Frontend: standalone, web or embedded device
+    general:                # an Overlay every embedded device build shares
+      device:               # DeviceSettings, embedded device only
+        embedded_device: esp32_c6_devkitc_1_n8
         flash_use_limit_percent: 90
     targets:
-      c6:                   # an Overlay for the build target `embedded.c6`
+      esp32_c6:             # an Overlay for the build target `embedded_device.esp32_c6`
         modules:
           pill_software_renderer:
             max_resolution: [240, 280]
@@ -250,11 +250,11 @@ An **overlay** is a settings document that sets only some keys, so `host:`, `eng
 
 | Key                              | What it does                                                                                                                              |
 | -------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
-| `device.board`                   | the board folder the build takes its ESP-IDF settings, flash layout and renderer values from; an embedded build names one                 |
+| `device.embedded_device`                   | the embedded device config folder the build takes its ESP-IDF settings, flash layout and renderer values from; an embedded device build names one                 |
 | `device.flash_use_limit_percent` | the share of the factory app partition the image may use; 90 when unset. The build's size check reads it, and the bundle carries it in the render profile |
 | `modules.<entry>.<key>`          | any setting the build changes, exactly as `project_settings.yaml` writes it - a runtime value included, which the bundle bakes            |
 
-The triple is not written in the project: it is the board's, and the board folder's `board.yaml` states it beside the chip. `--build-target` takes the build's spelling, never a target triple; the build asks the resolver what the build is and passes the board's triple to cargo.
+The triple is not written in the project: it comes from the embedded device config, and the embedded device config folder's `embedded_device.yaml` states it beside the chip. `--build-target` takes the build's spelling, never a target triple; the build asks the resolver what the build is and passes the embedded device config's triple to cargo.
 
 The reader refuses shapes that would give one thing two spellings, or that make no sense for a build. Each refusal is a parse error, so the file does not load at all:
 
@@ -263,9 +263,9 @@ The reader refuses shapes that would give one thing two spellings, or that make 
 - `name` or `build_binary_name` inside an overlay: the project's identity is not changed per build
 - `build_target_overrides:` or `targets:` nested inside an overlay
 - a frontend key other than `general:` and `targets:`, an unknown or repeated frontend, a target named `general`, an empty target name, or a target declared twice
-- a `device:` key other than `board` and `flash_use_limit_percent`, or a percentage outside 1 to 100
+- a `device:` key other than `embedded_device` and `flash_use_limit_percent`, or a percentage outside 1 to 100
 
-`BuildTargetOverrides::board` takes the target's own `device.board`, or the frontend's `general` one when the target names none. The flash limit works the same way and defaults to 90.
+`BuildTargetOverrides::embedded_device` takes the target's own `device.embedded_device`, or the frontend's `general` one when the target names none. The flash limit works the same way and defaults to 90.
 
 ## How is a value resolved?
 
@@ -276,7 +276,7 @@ The reader refuses shapes that would give one thing two spellings, or that make 
 | Priority      | Layer                                              | `SettingSource` it reports          |
 | ------------- | -------------------------------------------------- | ----------------------------------- |
 | 1 (lowest)    | The declared default                               | `Default`                           |
-| 2             | The board folder's `pill_software_renderer.yaml`   | `Board(<board>)`                    |
+| 2             | The embedded device config folder's `pill_software_renderer.yaml`   | `EmbeddedDevice(<name>)`              |
 | 3             | `project_settings.yaml`, base                      | `Project`                           |
 | 4             | `project_settings.yaml`, `<frontend>.general`      | `Project`                           |
 | 5             | `project_settings.yaml`, `<frontend>.<name>`       | `Target("<frontend>.<name>")`       |
@@ -285,13 +285,13 @@ The reader refuses shapes that would give one thing two spellings, or that make 
 | 8             | `project_settings.local.yaml`, `<frontend>.<name>` | `Target("<frontend>.<name>")`       |
 | 9 (highest)   | `PILL__<ENTRY>__<GROUP>__<KEY>`                    | `Environment`                       |
 
-The board layer is the board's file read as the body of the `pill_software_renderer` entry (`SettingsDocument::module_body`). A `general` overlay reports its file as the source; its `origin` field, `<frontend>.general`, only labels its diagnostics.
+The embedded device config layer is the embedded device config's file read as the body of the `pill_software_renderer` entry (`SettingsDocument::module_body`). A `general` overlay reports its file as the source; its `origin` field, `<frontend>.general`, only labels its diagnostics.
 
 The whole local file ranks above the whole project file, overlays included.
 
-> **Example:** `project_settings.yaml` sets `max_resolution: [240, 280]` in the build target `embedded.c6`, and a person's `project_settings.local.yaml` sets `max_resolution: [240, 240]` in its base document. A build of `embedded.c6` that reads the local file uses `[240, 240]`, from the local file's base layer, because layer 6 ranks above layer 5.
+> **Example:** `project_settings.yaml` sets `max_resolution: [240, 280]` in the build target `embedded_device.esp32_c6`, and a person's `project_settings.local.yaml` sets `max_resolution: [240, 240]` in its base document. A build of `embedded_device.esp32_c6` that reads the local file uses `[240, 240]`, from the local file's base layer, because layer 6 ranks above layer 5.
 
-A development run uses only layers 1, 3, 6 and 9. It passes no build target and no board, so the host calls the simpler `resolve`, which builds those layers itself.
+A development run uses only layers 1, 3, 6 and 9. It passes no build target and no embedded device config, so the host calls the simpler `resolve`, which builds those layers itself.
 
 ### What does `resolve_layers` do?
 
@@ -306,7 +306,7 @@ A schema is a `DeclaredSchema`: `Compiled` for one a module compiled, or `Scanne
 It then works in three steps:
 
 1. **Every declared setting of every loaded entry.** A disabled entry gets one diagnostic, `the entry is disabled; its settings are not checked`, and is skipped. An entry that is neither loaded nor disabled is skipped without a report. Each remaining setting goes through `resolve_setting`.
-2. **Everything the documents write that nothing declares.** An unknown entry is reported as `no such entry`, unless it is deferred or disabled. An unknown key is reported as `no such setting`. A module with no schema that writes any key besides `enabled` is reported as `this entry declares no runtime settings`. Misplaced top-level keys are reported too. A diagnostic from an overlay starts with the overlay's name, such as `embedded.c6.pill_software_renderer.max_resolutoin`.
+2. **Everything the documents write that nothing declares.** An unknown entry is reported as `no such entry`, unless it is deferred or disabled. An unknown key is reported as `no such setting`. A module with no schema that writes any key besides `enabled` is reported as `this entry declares no runtime settings`. Misplaced top-level keys are reported too. A diagnostic from an overlay starts with the overlay's name, such as `embedded_device.esp32_c6.pill_software_renderer.max_resolutoin`.
 3. **Every `PILL__` variable that no declaration accepts.** A name that is not `PILL__<ENTRY>__<KEY>` or `PILL__<ENTRY>__<GROUP>__<KEY>` is reported. So is a name that matches no declared setting, unless its entry is disabled.
 
 With `strict`, any diagnostic turns the result into `Err(SettingsErrors)`. Without it, the diagnostics stay on `ResolvedSettings::diagnostics()` and the caller decides what to do with them.
@@ -317,7 +317,7 @@ A suggestion is the declared name closest to the written one, when the edit dist
 
 `resolve_setting` checks the places in this order and stops at the first one that has a value:
 
-1. **A capability** looks only at board layers, and reports any other layer or variable that tried to set it.
+1. **A capability** looks only at embedded device config layers, and reports any other layer or variable that tried to set it.
 2. **The environment.** The variable's text is parsed as the setting's kind.
 3. **The highest layer that holds the path.** The value must have the setting's kind, and a number must be in range. An integer is accepted for a float setting.
 4. **The declared default.**
@@ -396,7 +396,7 @@ The editor watches the same two files on its own. When either changes, it reads 
 
 ### How does the build resolve without compiling the modules?
 
-The shipping tools need settings before anything is built. The renderer choice, the board, the target triple and the capability check all depend on them. So the `pill_settings` crate builds an index of every declaration by scanning the source:
+The shipping tools need settings before anything is built. The renderer choice, the embedded device config, the target triple and the capability check all depend on them. So the `pill_settings` crate builds an index of every declaration by scanning the source:
 
 - the `ModuleSettingsSchema::new(` constants, which are the host's three entries
 - every `#[derive(PillSettings)]` struct and its `#[pill(...)]` arguments
@@ -410,7 +410,7 @@ The `pill_settings` tool has four commands:
 | Command   | What it prints                                                                                     |
 | --------- | -------------------------------------------------------------------------------------------------- |
 | `list`    | every key a settings file accepts, with its default, timing and range, as a YAML file              |
-| `resolve` | one project's values and their sources, as text or `--json`; the board, triple, chip and renderer |
+| `resolve` | one project's values and their sources, as text or `--json`; the embedded device config, triple, chip and renderer |
 | `baked`   | that resolution as the JSON a shipping bundle carries; fails on any diagnostic                     |
 | `profile` | the render profile one build draws with, as JSON                                                   |
 
@@ -435,7 +435,7 @@ cargo run --offline --quiet --manifest-path hosting/pill_settings/Cargo.toml --b
 
 1. It reads `project_settings.yaml`, and the local file only when asked.
 2. It checks that a named build target exists in one of the two files. A name the project does not declare is an error, not a quiet fall back to the frontend's shared settings.
-3. It finds the board in the project file's overrides. It then reads the board folder's `pill_software_renderer.yaml` as the board layer, and its `board.yaml` for the triple and the chip.
+3. It finds the embedded device config in the project file's overrides. It then reads the embedded device config folder's `pill_software_renderer.yaml` as the embedded device config layer, and its `embedded_device.yaml` for the triple and the chip.
 4. It builds the layers with `build_layers`.
 5. It resolves against the index, without strict mode:
    - **loaded:** every entry the index knows, listed or not, so an entry the project does not list resolves to its defaults with `enabled` off
@@ -463,7 +463,7 @@ The web build in `devops/core/web.py` bakes its settings the same way.
     "host": { "strict_settings": { "value": { "bool": false }, "source": "default" } },
     "pill_physics": { "physics.gravity_y": { "value": { "float": -4.0 }, "source": "project" } },
     "pill_software_renderer": { "max_resolution": { "value": { "list": [ { "integer": 240 }, { "integer": 280 } ] },
-                                                    "source": { "target": "embedded.c6" } } }
+                                                    "source": { "target": "embedded_device.esp32_c6" } } }
   }
 }
 ```
@@ -485,9 +485,9 @@ Some values reach a shipped build outside the baked resolution:
 
 | Value                                                                        | Where a shipped build gets it                                                          |
 | ---------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
-| every module's runtime settings, and `host.strict_settings`                  | the baked resolution: every layer, including the board, the target and the build-time environment |
+| every module's runtime settings, and `host.strict_settings`                  | the baked resolution: every layer, including the embedded device config, the target and the build-time environment |
 | the renderer the bundle links                                                | the resolution of the selected build target; the base file when the build names none   |
-| the render profile, the board, the triple, the chip and the flash limit      | the resolution, through `pill_settings resolve` and `profile`                          |
+| the render profile, the embedded device config, the triple, the chip and the flash limit      | the resolution, through `pill_settings resolve` and `profile`                          |
 | the module list (`enabled`) and the renderer's build options                 | the base document, read by `generate_shipping_bundle.py` itself                        |
 | `host.logging`, `engine.debug_draw`, `engine.frame_breakdown`, `engine.startup_scene` | the base document, written into `StaticProject` as constants                  |
 | `name` and `build_binary_name`                                               | the base document                                                                      |
@@ -521,9 +521,9 @@ An edit goes into a `SettingsLayerChoice`. `offered_layers` lists every choice: 
   - The `editor` entry's settings are declared `Startup`, but the editor reads them again whenever a file changes.
   - Module settings default to `Startup`, but the development host applies every module setting again on each save.
 - **Some keys skip the resolution in a shipped build.** The table in [Which values does a shipped build take from somewhere else?](#which-values-does-a-shipped-build-take-from-somewhere-else) lists them. An overlay or a `PILL__` variable that sets one of them is resolved and baked, but the build does not use it. `pill_settings list` describes overlays as changing "the entries it loads and the build options it turns on", which the bundle generator does not do yet.
-- **The editor shows module settings at their defaults.** Its rows read the value in effect from `ProjectSettings::resolved()`, which only the first resolution fills. The second resolution, the one that knows the modules' schemas, is applied to the managers and then dropped. So a module's row shows its declared default with `Default` provenance, even when a file sets the value. For the same reason, no row in a development run shows a `Board` or `Target` source.
+- **The editor shows module settings at their defaults.** Its rows read the value in effect from `ProjectSettings::resolved()`, which only the first resolution fills. The second resolution, the one that knows the modules' schemas, is applied to the managers and then dropped. So a module's row shows its declared default with `Default` provenance, even when a file sets the value. For the same reason, no row in a development run shows an `EmbeddedDevice` or `Target` source.
 - **`pill_audio` refuses any voice count other than 16, even at startup.** `register` opens the device with `AudioManager::with_defaults()`, 16 voices of each kind, and `apply_settings` refuses values that differ from the open pools. A file that sets `ambient_sinks` or `spatial_sinks` to anything else makes the manager refuse every audio setting, `ear_separation` included, on every start and in a shipped build. The restart its log message suggests does not help.
-- **Only `project_settings.yaml` chooses the board.** `resolve_project` reads `device.board` and the flash limit from the project file's overrides. A `device:` block in the local file is parsed, and then ignored.
+- **Only `project_settings.yaml` chooses the embedded device config.** `resolve_project` reads `device.embedded_device` and the flash limit from the project file's overrides. A `device:` block in the local file is parsed, and then ignored.
 - **A table cannot be set from the environment.** A path deeper than `group.key` has no variable either, because a variable's name has at most three parts.
 - **Only Rust code declares settings.** A C# project uses the same file and the extensions' settings, but it cannot declare an entry of its own.
 
@@ -545,12 +545,12 @@ An edit goes into a `SettingsLayerChoice`. `offered_layers` lists every choice: 
 | Baking, and the bundle generator                                                       | `devops/core/build.py`, `devops/core/web.py`, `devops/tools/generate_shipping_bundle.py` |
 | Applying baked values at startup                                                       | `modules/hosting/pill_player/src/settings.rs`, `static_project.rs` |
 | The editor's rows, layers and comment-keeping writer                                   | `modules/editor/pill_editor_core/src/project_settings.rs`, `project_settings_file.rs` |
-| A board's renderer values and identity                                                 | `modules/frontends/pill_embedded/res/board_configs/<board>/`       |
+| An embedded device config's renderer values and identity                                                 | `modules/frontends/pill_embedded/res/embedded_device_configs/<name>/`       |
 
 Related pages:
 
 - [Hosting](../levels/hosting/hosting.md#configuration) - the host's own configuration.
 - [Resources](../concepts/resources.md#manager-resource) - the manager side of a module's settings.
 - [Build configurations](build_configurations.md) - the two modes, the shipping pipeline every target shares, and build targets.
-- [Embedded builds](targets/embedded_target.md#how-are-a-board-s-settings-chosen) - the board folders and how a board's settings are chosen.
+- [Embedded device builds](targets/embedded_device_target.md#how-are-an-embedded-device-configs-settings-chosen) - the embedded device config folders and how an embedded device config's settings are chosen.
 - [Environment variables](environment_variables.md) - every variable Pill reads, including `PILL__`.

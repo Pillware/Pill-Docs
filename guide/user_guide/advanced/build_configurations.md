@@ -4,7 +4,7 @@
 
 Pill builds your project in one of two modes:
 - **Development mode** is for working on the project: it rebuilds and reloads your code while the project keeps running.  
-- **Shipping mode** is for handing the project over: everything is compiled into one optimized program that never reloads. A shipped program runs on a computer, in a browser, or on a microcontroller board.  
+- **Shipping mode** is for handing the project over: everything is compiled into one optimized program that never reloads. A shipped program runs on a computer, in a browser, or on an embedded device.  
 
 Three more choices, made separately, decide:
 - How optimized the code is
@@ -33,7 +33,7 @@ Development mode lets you change the project while it runs. Shipping mode gives 
 | What is it for?                         | working on the project                                       | handing the project over                        |
 | Hot reload and hot patch                | yes                                                          | no                                              |
 | How is the code built?                  | the engine, each extension and the project are separate DLLs | everything in one program                       |
-| Where does it run?                      | on your computer                                             | on a computer, in a browser, or on a board      |
+| Where does it run?                      | on your computer                                             | on a computer, in a browser, or on an embedded device      |
 | Where do assets come from?              | the files under `res`, read and watched live                 | an asset pack built into the program            |
 | Where do settings come from?            | `project_settings.yaml`, read while the project runs         | the values the build baked into the program     |
 | Does it need the source and Rust tools? | yes, the host builds your code when it starts                | no                                              |
@@ -159,32 +159,32 @@ The optimized build ends with a size optimization that takes a while. Add `--no-
 
 A web build works like shipping mode: no hot reload, and the assets come from a pack. The pack sits next to the page instead of inside the program, because the browser downloads it separately. C# projects cannot run in the browser.
 
-## How do I build for a board?
+## How do I build for an embedded device?
 
-A board build is a shipping build for a microcontroller board, such as the ESP32-C6. It makes an image to flash onto the board instead of a program for your computer.
+An embedded device build is a shipping build for an embedded device, such as the ESP32-C6. It makes an image to flash onto the embedded device instead of a program for your computer.
 
-Name the build with `--build-target embedded.<name>`. The build target, under `build_target_overrides:` in `project_settings.yaml`, names the board and can change the renderer's values for it. See [How do I give a shipped build its own values?](project_settings.md#how-do-i-give-a-shipped-build-its-own-values)
+Name the build with `--build-target embedded_device.<name>`. The build target, under `build_target_overrides:` in `project_settings.yaml`, names the embedded device config and can change the renderer's values for it. See [How do I give a shipped build its own values?](project_settings.md#how-do-i-give-a-shipped-build-its-own-values)
 
 ```powershell
-python devops/tools/pill.py build examples/cube_esp32/cube_esp32_rust --build-target embedded.c6                      # logs only
-python devops/tools/pill.py build examples/cube_esp32/cube_esp32_rust --build-target embedded.c6 --features rendering # draws on the display
+python devops/tools/pill.py build examples/cube_esp32/cube_esp32_rust --build-target embedded_device.esp32_c6                      # logs only
+python devops/tools/pill.py build examples/cube_esp32/cube_esp32_rust --build-target embedded_device.esp32_c6 --features rendering # draws on the display
 ```
 ```cmd
 REM logs only
-python devops/tools/pill.py build examples/cube_esp32/cube_esp32_rust --build-target embedded.c6
+python devops/tools/pill.py build examples/cube_esp32/cube_esp32_rust --build-target embedded_device.esp32_c6
 REM draws on the display
-python devops/tools/pill.py build examples/cube_esp32/cube_esp32_rust --build-target embedded.c6 --features rendering
+python devops/tools/pill.py build examples/cube_esp32/cube_esp32_rust --build-target embedded_device.esp32_c6 --features rendering
 ```
 ```bash
-python devops/tools/pill.py build examples/cube_esp32/cube_esp32_rust --build-target embedded.c6                      # logs only
-python devops/tools/pill.py build examples/cube_esp32/cube_esp32_rust --build-target embedded.c6 --features rendering # draws on the display
+python devops/tools/pill.py build examples/cube_esp32/cube_esp32_rust --build-target embedded_device.esp32_c6                      # logs only
+python devops/tools/pill.py build examples/cube_esp32/cube_esp32_rust --build-target embedded_device.esp32_c6 --features rendering # draws on the display
 ```
 
 The build needs ESP-IDF 5.1.3 with its environment exported, and the espup `esp` Rust toolchain. `examples/cube_esp32/README.md` lists the setup steps.
 
-Before it compiles, the build checks that the board can draw everything your project uses. Where it cannot, the build either draws it a simpler way and warns, or stops and says why. It also stops when the image does not fit the board's flash, and then copies nothing into the build folder.
+Before it compiles, the build checks that the embedded device can draw everything your project uses. Where it cannot, the build either draws it a simpler way and warns, or stops and says why. It also stops when the image does not fit the embedded device's flash, and then copies nothing into the build folder.
 
-The build does not flash the board. It copies the image, the board's bootloader and its partition table into the build's dated folder, and the README gives the `espflash` command that flashes them. A board build uses the `release-embedded` profile. C# projects cannot run on a board.
+The build does not flash the embedded device. It copies the image, the embedded device's bootloader and its partition table into the build's dated folder, and the README gives the `espflash` command that flashes them. An embedded device build uses the `release-embedded-device` profile. C# projects cannot run on an embedded device.
 
 ## Which Cargo profile should I use?
 
@@ -271,7 +271,7 @@ export PILL_WAIT_FOR_MANAGED_DEBUGGER="1"
 
 | Option                                | Used by                    | What it does                                                                                   |
 | ------------------------------------- | -------------------------- | ---------------------------------------------------------------------------------------------- |
-| `--build-target <frontend>[.<name>]`  | `build`, `settings`        | Which build: `standalone` (the default), `web`, or `embedded.<name>` for a board               |
+| `--build-target <frontend>[.<name>]`  | `build`, `settings`        | Which build: `standalone` (the default), `web`, or `embedded_device.<name>` for an embedded device               |
 | `--headless`                          | `run`                      | Runs without a window                                                                          |
 | `--editor`                            | `run`                      | Starts the editor instead of the project alone                                                 |
 | `--web`                               | `run`                      | Builds the unoptimized web page into `build/web/`                                              |
@@ -297,7 +297,7 @@ A command refuses an option it has no use for, and says so: `pill.py run` refuse
 | `pill.py run <project> --headless`                   | the same, without `--features rendering`                                                         |
 | `pill.py run <project> --editor`                     | `cargo run -p pill_editor --features rendering`                                                  |
 | `pill.py build <project>`                            | `cargo build --release --package pill_standalone --no-default-features --features shipping`      |
-| `pill.py build <project> --build-target embedded.c6` | `cargo +esp build` of `pill_embedded` for the board, in the `release-embedded` profile           |
+| `pill.py build <project> --build-target embedded_device.esp32_c6` | `cargo +esp build` of `pill_embedded` for the embedded device, in the `release-embedded-device` profile           |
 | `pill.py build <project> --build-target web`         | `wasm-pack build --release`, which runs cargo for the browser                                    |
 | `pill.py run <project> --web`                        | `wasm-pack build --dev`                                                                          |
 
@@ -337,18 +337,18 @@ Pill refuses combinations that cannot work, and tells you why when it does.
 - **Development mode with a `release` profile.** Development mode needs separate DLLs, and the `release` profiles link everything into one file. Use `development-optimized` for a fast development build.
 - **Both modes at once, or neither.** `pill_standalone` refuses to compile with both the `development` and `shipping` features, or with neither of them.
 - **The editor in shipping mode.** The editor is a development tool and is never built for shipping, so `pill.py build --editor` is refused.
-- **C# in the browser or on a board.** Those builds support Rust projects only.
-- **A build named by cargo's `--target`.** `pill.py` refuses it. Name the build with `--build-target` instead; a board build takes its target triple from the board.
+- **C# in the browser or on an embedded device.** Those builds support Rust projects only.
+- **A build named by cargo's `--target`.** `pill.py` refuses it. Name the build with `--build-target` instead; an embedded device build takes its target triple from the embedded device config.
 - **A profile without its language.** `pill.py` refuses `--profile`, because it could mean either language. Use `--rust-profile` or `--csharp-profile`.
 
 ## Where is this in the code?
 
 - `devops/tools/pill.py` - the `run`, `build` and `settings` commands.
 - `devops/core/run.py` - the development run behind `pill.py run`.
-- `devops/core/build.py` - the shipping build behind `pill.py build`, for a computer and for a board.
+- `devops/core/build.py` - the shipping build behind `pill.py build`, for a computer and for an embedded device.
 - `devops/core/web.py` - the web build.
 - `modules/frontends/pill_standalone/Cargo.toml` - the `development`, `shipping` and `rendering` features.
 - `modules/Cargo.toml` - the Cargo profiles.
-- `examples/cube_esp32/` - a project that builds for several boards, and the steps to set up a board.
+- `examples/cube_esp32/` - a project that builds for several embedded device configs, and the steps to set up an embedded device.
 - [Project settings](project_settings.md) - build targets, and the values a shipped build carries.
 - [Build configurations inside the engine](../../engine_guide/configurations/build_configurations.md) - how the build configurations work inside the engine.

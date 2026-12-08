@@ -2,7 +2,7 @@
 
 ## Summary
 
-A build is either **development** or **shipping**. Development keeps the engine and each module as separate DLLs so hot reload can replace them. Shipping links one program for Windows, Linux or macOS, for the web, or for a microcontroller board.
+A build is either **development** or **shipping**. Development keeps the engine and each module as separate DLLs so hot reload can replace them. Shipping links one program for Windows, Linux or macOS, for the web, or for an embedded device.
 
 Three further choices sit inside a build: the **Cargo profile** (optimization and linking), whether anything **draws**, and the **C# profile**. This page explains how the engine implements those choices and how each build is made. For the project-side view, see [Build configurations](../../user_guide/advanced/build_configurations.md).
 
@@ -16,7 +16,7 @@ Three further choices sit inside a build: the **Cargo profile** (optimization an
 | Run headless | `pill.py run <project> --headless` |
 | Ship a standalone build | `pill.py build <project>` |
 | Ship a web build    | `pill.py build <project> --build-target web` |
-| Ship an embedded build | `pill.py build <project> --build-target embedded.<name> --features rendering` |
+| Ship an embedded device build | `pill.py build <project> --build-target embedded_device.<name> --features rendering` |
 | See every command a run or build would execute | add `--print-command` |
 
 ## The vocabulary
@@ -25,7 +25,7 @@ Three further choices sit inside a build: the **Cargo profile** (optimization an
 | --- | --- |
 | **Cargo profile** | the Rust optimization and linking profile: `debug`, `release`, `release-fast`, and so on |
 | **C# profile** | `debug` or `release`, mapped to MSBuild `Debug` or `Release` |
-| **Render profile** | what one board's software renderer may draw |
+| **Render profile** | what one embedded device config's software renderer may draw |
 
 ## At a glance
 
@@ -33,7 +33,7 @@ Three further choices sit inside a build: the **Cargo profile** (optimization an
 | --- | --- | --- |
 | Mode | `pill_standalone` features `development` / `shipping` | whether the development host or the generated shipping bundle provides the project |
 | Cargo profile | `cargo --profile` (`pill.py build --rust-profile`) | optimization; the `release` profiles also mean static linking and fat LTO |
-| Drawing | the `rendering` feature | whether a renderer draws: in a window, or on the display on a board             |
+| Drawing | the `rendering` feature | whether a renderer draws: in a window, or on the display on an embedded device             |
 | C# profile | `--csharp-profile`, or `host.csharp_profile` in development | whether the C# project and runtime are built optimized: `debug` (the development default) or `release` (the shipping default) |
 
 ## Why are there two modes?
@@ -91,31 +91,31 @@ The generated bundle is one project's build output, not part of the repository. 
 
 A shipping build runs in one of three places. All three use the same settings resolver, the same bundle generator and the same player; they differ in the frontend, the toolchain, the steps each adds, and what comes out. Each target's page lists its steps in order.
 
-|                                       | Standalone build             | Web build                                | Embedded build                                              |
+|                                       | Standalone build             | Web build                                | Embedded device build                                              |
 | ------------------------------------- | ---------------------------- | ---------------------------------------- | ----------------------------------------------------------- |
-| Command                               | `pill.py build`              | `pill.py build --build-target web`       | `pill.py build --build-target embedded.<name>`              |
+| Command                               | `pill.py build`              | `pill.py build --build-target web`       | `pill.py build --build-target embedded_device.<name>`              |
 | Frontend                              | `pill_standalone`            | `pill_web`, inside `build/pill_web_app`  | `pill_embedded`                                             |
 | Cargo workspace                       | `modules/`                   | its own, in `build/pill_web_app`         | its own, in `modules/frontends/pill_embedded`               |
 | Toolchain                             | the installed one            | the installed one, with the `wasm32-unknown-unknown` target and `wasm-pack` | the espup `esp` toolchain, against ESP-IDF 5.1.3 |
-| Default Cargo profile                 | `release`                    | optimized; `pill.py run --web` builds unoptimized | `release-embedded`                                 |
-| Steps of its own                      | the C# side, for a C# project | `wasm-pack`, which runs cargo, `wasm-bindgen` and `wasm-opt` | the capability check, the board's ESP-IDF settings and the size check |
+| Default Cargo profile                 | `release`                    | optimized; `pill.py run --web` builds unoptimized | `release-embedded-device`                                 |
+| Steps of its own                      | the C# side, for a C# project | `wasm-pack`, which runs cargo, `wasm-bindgen` and `wasm-opt` | the capability check, the embedded device config's ESP-IDF settings and the size check |
 | Output                                | an executable                | a `.wasm` module and its page            | an `.elf` image, its bootloader and its partition table    |
 | Asset pack                            | inside the executable        | beside the page, downloaded separately   | inside the image                                            |
 | C# projects                           | yes                          | no                                       | no                                                          |
-| Described in                          | [Standalone builds](targets/standalone_target.md) | [Web builds](targets/web_target.md) | [Embedded builds](targets/embedded_target.md) |
+| Described in                          | [Standalone builds](targets/standalone_target.md) | [Web builds](targets/web_target.md) | [Embedded device builds](targets/embedded_device_target.md) |
 
 ## Which cargo commands run underneath?
 
 `devops/tools/pill.py` is only the command line. `devops/core/cli.py` reads the line, refuses the combinations it does not run, and hands the rest to `devops/core/run.py`, `build.py` or `web.py`. Each of those ends in one cargo command, or one `wasm-pack` command for a web build, after a few steps of its own.
 
-**Placeholders.** `<project>` is the project folder, `<repository>` is the repository root, `<output folder>` is the build's output folder, `<runtime id>` is the build machine's .NET runtime id (for example `win-x64`), and `<drive>:\p` is the embedded build's Cargo target folder (set `PILL_EMBEDDED_TARGET_DIR` to change it).
+**Placeholders.** `<project>` is the project folder, `<repository>` is the repository root, `<output folder>` is the build's output folder, `<runtime id>` is the build machine's .NET runtime id (for example `win-x64`), and `<drive>:\p` is the embedded device build's Cargo target folder (set `PILL_EMBEDDED_DEVICE_TARGET_DIR` to change it).
 
 These blocks are pseudocommands, not shell scripts: environment assignments are shown apart from the command so they read the same in PowerShell, cmd and bash.
 
 | `pill.py` command | Script | The final command runs in |
 | --- | --- | --- |
 | `run` | `devops/core/run.py` | `modules/` |
-| `build` | `devops/core/build.py` | `modules/`, or the web/embedded workspace |
+| `build` | `devops/core/build.py` | `modules/`, or the web/embedded_device workspace |
 | `settings` | `devops/core/settings_tool.py` | n/a |
 
 `--print-command` prints every command in order and stops. Each step shows the folder it runs in, the environment variables it adds and the command itself, so the settings bake, the capability check and the bundle generator are visible before the cargo line. A web build prints its real `wasm-pack` line, with `--target web` and `--out-dir`, and the browser workspace's environment. The sequences are below.
@@ -155,7 +155,7 @@ dotnet build <project>.csproj -c Release -p:PillEngineRoot=<repository>/modules/
 cargo build --offline --release --package pill_standalone --no-default-features --features shipping
 ```
 
-Step 4 needs `RUSTFLAGS` replaced; [Why are there two modes?](#why-are-there-two-modes) explains the conflict. A standalone build names no board, so no capability check runs and the generator is given no resolved plan. After cargo, the build copies the output and writes the license notices with `cargo-about` when it is installed. With `--analyze-size` it then prints the executable's size report: its PE sections, and the per-crate and per-function breakdown of `cargo bloat` when `cargo-bloat` is installed.
+Step 4 needs `RUSTFLAGS` replaced; [Why are there two modes?](#why-are-there-two-modes) explains the conflict. A standalone build names no embedded device config, so no capability check runs and the generator is given no resolved plan. After cargo, the build copies the output and writes the license notices with `cargo-about` when it is installed. With `--analyze-size` it then prints the executable's size report: its PE sections, and the per-crate and per-function breakdown of `cargo bloat` when `cargo-bloat` is installed.
 
 With `--csharp-aot`, step 3 becomes:
 
@@ -165,12 +165,12 @@ dotnet publish <project>.csproj -c Release -r <runtime id> -p:EnablePillAot=true
 
 The runtime id is the build machine's, such as `win-x64` or `linux-x64`. `EnablePillAot` is a Pill property, set in `modules/csharp/Pill.CSharp.props`. It turns on `PublishAot`, unsafe code, the `PILL_AOT` define and the generator of the NativeAOT export table.
 
-### An embedded build
+### An embedded device build
 
-An embedded build first asks `pill_settings resolve --json` what the build is: its board, triple and chip, and the target's flash use limit. A target that names no board is refused here. Then it runs the capability check (only a build with a board runs it), bakes the settings and generates the bundle, as a standalone build does. Right before cargo, it writes the board's combined ESP-IDF settings. The capability check is:
+An embedded device build first asks `pill_settings resolve --json` what the build is: its embedded device config, triple and chip, and the target's flash use limit. A target that names no embedded device config is refused here. Then it runs the capability check (only a build with an embedded device config runs it), bakes the settings and generates the bundle, as a standalone build does. Right before cargo, it writes the embedded device config's combined ESP-IDF settings. The capability check is:
 
 ```text
-cargo run --quiet --manifest-path modules/extensions/rendering/pill_software_renderer/modules/runtime/shader_translator/Cargo.toml --package pill_shader_translator --bin pill_shader_check -- check --project <project> --target embedded.c6 --plan build/build_meta/resolved_plan.json
+cargo run --quiet --manifest-path modules/extensions/rendering/pill_software_renderer/modules/runtime/shader_translator/Cargo.toml --package pill_shader_translator --bin pill_shader_check -- check --project <project> --target embedded_device.esp32_c6 --plan build/build_meta/resolved_plan.json
 ```
 
 The final command runs from `modules/frontends/pill_embedded/`:
@@ -180,14 +180,14 @@ The final command runs from `modules/frontends/pill_embedded/`:
 # Environment:
 #   RUSTFLAGS=""
 #   CARGO_TARGET_DIR=<drive>:\p
-#   MCU=esp32c6                                  (written by the build from the board)
-#   PILL_EMBEDDED_BOARD=esp32_c6_devkitc_1_n8    (written by the build from device.board)
+#   MCU=esp32c6                                  (written by the build from the embedded device config)
+#   PILL_EMBEDDED_DEVICE_CONFIG=esp32_c6_devkitc_1_n8    (written by the build from device.embedded_device)
 #   ESP_IDF_SDKCONFIG_DEFAULTS=<target folder>/pill-sdkconfig.defaults
-cargo +esp build --offline --profile release-embedded --package pill_embedded --no-default-features --features espidf --target riscv32imac-esp-espidf -Zbuild-std=std,panic_abort
+cargo +esp build --offline --profile release-embedded-device --package pill_embedded --no-default-features --features espidf --target riscv32imac-esp-espidf -Zbuild-std=std,panic_abort
 ```
 
-The board's `board.yaml` supplies the `--target` triple, and the build writes `MCU` and `PILL_EMBEDDED_BOARD` from
-that board. A value set by hand in either is ignored, with a printed notice. `--features rendering` on the `pill.py`
+The embedded device config's `embedded_device.yaml` supplies the `--target` triple, and the build writes `MCU` and `PILL_EMBEDDED_DEVICE_CONFIG` from
+that embedded device config. A value set by hand in either is ignored, with a printed notice. `--features rendering` on the `pill.py`
 line adds `--features rendering` here.
 
 ### A web build
@@ -209,11 +209,11 @@ wasm-pack build --target web --no-typescript --no-pack --out-dir <output folder>
 
 | `pill.py` flag                    | What it changes                                                                                        |
 | --------------------------------- | ------------------------------------------------------------------------------------------------------ |
-| `--build-target <build>`          | which module runs; `embedded.<name>` switches the toolchain, the package, the folder, `--target` and the profile; `web` runs `wasm-pack` |
+| `--build-target <build>`          | which module runs; `embedded_device.<name>` switches the toolchain, the package, the folder, `--target` and the profile; `web` runs `wasm-pack` |
 | `--headless`                      | `run`: drops `--features rendering`                                                                    |
 | `--editor`                        | `run`: `-p pill_editor`; `run --web`: the generator's `--editor`, for the web editor page              |
 | `--web`                           | `run`: runs `web.py` with `--dev` instead of the host                                                  |
-| `--rust-profile <name>`           | `build`: `--profile <name>` replaces `--release` (or `--profile release-embedded`)                     |
+| `--rust-profile <name>`           | `build`: `--profile <name>` replaces `--release` (or `--profile release-embedded-device`)                     |
 | `--csharp-profile <profile>`      | no change to cargo; `run`: `PILL__HOST__CSHARP_PROFILE` for the host; `build`: `dotnet -c Debug` or `-c Release`, and the generator's `--csharp-configuration` |
 | `--features <list>`               | `build`: appended as `--features <list>`                                                               |
 | `--timings`, `-p`, `--release`    | `build`: passed to cargo unchanged                                                                     |
@@ -226,41 +226,41 @@ wasm-pack build --target web --no-typescript --no-pack --out-dir <output folder>
 
 ## What is a build target?
 
-A build target is one build a project can make: the board, and the values the renderer draws with on it. It sits under `build_target_overrides:`, grouped by frontend, and the build's own values go inside it.
+A build target is one build a project can make: the embedded device config, and the values the renderer draws with on it. It sits under `build_target_overrides:`, grouped by frontend, and the build's own values go inside it.
 
-Build targets are keyed by a name the project chooses, not by the target triple. Two boards can share one triple: the ESP32-S3 with and without PSRAM both build for `xtensa-esp32s3-espidf`. The name is the only stable way to choose between them, and a build is spelled `<frontend>[.<name>]` - `embedded.c6`, or `embedded` for the frontend's shared settings.
+Build targets are keyed by a name the project chooses, not by the target triple. Two embedded device configs can share one triple: the ESP32-S3 with and without PSRAM both build for `xtensa-esp32s3-espidf`. The name is the only stable way to choose between them, and a build is spelled `<frontend>[.<name>]` - `embedded_device.esp32_c6`, or `embedded_device` for the frontend's shared settings.
 
-The file syntax, the key table and the parse rules are in [How are build targets written?](project_settings.md#how-are-build-targets-written). `--build-target` takes that spelling, never a target triple: the build asks the settings resolver what the build is and passes the triple of its board to cargo, so a build cannot name a triple that disagrees with its board.
+The file syntax, the key table and the parse rules are in [How are build targets written?](project_settings.md#how-are-build-targets-written). `--build-target` takes that spelling, never a target triple: the build asks the settings resolver what the build is and passes the triple of its embedded device config to cargo, so a build cannot name a triple that disagrees with its embedded device config.
 
 The diagram shows which part of the build reads which keys:
 
 ```text
- project_settings.yaml   build_target_overrides.embedded.targets.c6
+ project_settings.yaml   build_target_overrides.embedded_device.targets.esp32_c6
    │
-   ├─ device.board ──────────────► pill.py build ───────► the cargo build and the board's ESP-IDF settings
+   ├─ device.embedded_device ──────────────► pill.py build ───────► the cargo build and the embedded device config's ESP-IDF settings
    │
-   ├─ the board folder ──────────► board.yaml (triple, chip) and pill_software_renderer.yaml
+   ├─ the embedded device config folder ──────────► embedded_device.yaml (triple, chip) and pill_software_renderer.yaml
    │
    ├─ the resolved values ───────► capability check ────► a report; resolved_plan.json
    │
-   ├─ the resolved settings ─────► shipping bundle ─────► on the board: the player applies them at start
+   ├─ the resolved settings ─────► shipping bundle ─────► on the embedded device: the player applies them at start
    │
-   ├─ the resolved profile ──────► shipping bundle ─────► on the board: the renderer applies it
+   ├─ the resolved profile ──────► shipping bundle ─────► on the embedded device: the renderer applies it
    │
-   └─ the resolved plan ─────────► shipping bundle ─────► on the board: the renderer draws each material at its tier
+   └─ the resolved plan ─────────► shipping bundle ─────► on the embedded device: the renderer draws each material at its tier
 ```
 
-A target's `device.board` names a folder under `modules/frontends/pill_embedded/res/board_configs/`, which supplies the board's triple, chip, ESP-IDF settings, flash layout and render profile. [How are a board's settings chosen?](targets/embedded_target.md#how-are-a-board-s-settings-chosen) in the embedded builds page lists the four files, the boards, and how to add one.
+A target's `device.embedded_device` names a folder under `modules/frontends/pill_embedded/res/embedded_device_configs/`, which supplies the embedded device config's triple, chip, ESP-IDF settings, flash layout and render profile. [How are an embedded device config's settings chosen?](targets/embedded_device_target.md#how-are-an-embedded-device-configs-settings-chosen) in the embedded device builds page lists the four files, the embedded device configs, and how to add one.
 
 ### What do the render profile and the capability check do?
 
-A **render profile** describes what one board's software renderer may draw. Only the board's file may state a **capability**; a project or a build target may change only the **choices**. The **capability check**, `pill_shader_check`, compares what the project draws with that profile before the bundle is generated, takes the allowed fallbacks with a warning, and stops the build at anything else.
+A **render profile** describes what one embedded device config's software renderer may draw. Only the embedded device config's file may state a **capability**; a project or a build target may change only the **choices**. The **capability check**, `pill_shader_check`, compares what the project draws with that profile before the bundle is generated, takes the allowed fallbacks with a warning, and stops the build at anything else.
 
 [Why rendering is split into crates and renderers](../rendering/renderers_split.md) owns the rules, the fallbacks, the exit codes and the resolved plan:
 
-- [What is a render profile?](../rendering/renderers_split.md#what-is-a-render-profile): the board folders, their profiles, and capabilities against choices.
+- [What is a render profile?](../rendering/renderers_split.md#what-is-a-render-profile): the embedded device config folders, their profiles, and capabilities against choices.
 - [What does the capability check do?](../rendering/renderers_split.md#what-does-the-capability-check-do): the fallbacks, `on_unsupported`, the exit codes, the resolved plan, and how to run the check on its own.
-- [How does the software renderer use the render profile?](../rendering/renderers_split.md#how-does-the-software-renderer-use-the-render-profile): the shading tier, the texture budget and `double_buffering` on the board.
+- [How does the software renderer use the render profile?](../rendering/renderers_split.md#how-does-the-software-renderer-use-the-render-profile): the shading tier, the texture budget and `double_buffering` on the embedded device.
 
 ## What does Pill refuse?
 
@@ -274,10 +274,10 @@ Each impossible combination is refused at the earliest point that can see it, so
 | `cargo build --release` in the workspace                            | `rustc`                                                           | `-C prefer-dynamic` and `lto = "fat"` cannot be combined on Windows |
 | a committed shipping bundle                                         | the stub and `test_shipping_smoke.py`                             | the stub does not compile; the test refuses a generated bundle      |
 | the `espidf` feature without an ESP-IDF target triple, or the reverse | `pill_embedded/build.rs`                                        | `panic!` naming both                                                |
-| a C# project in a web or embedded build, or `--csharp-aot` in an embedded build | `pill.py` (`devops/core/cli.py`, `devops/core/build.py`) | refused before cargo runs                                 |
+| a C# project in a web or embedded device build, or `--csharp-aot` in an embedded device build | `pill.py` (`devops/core/cli.py`, `devops/core/build.py`) | refused before cargo runs                                 |
 | `pill.py build --editor`                                            | `devops/core/cli.py`                                              | refused: the editor is never shipped                                |
 | a flag the command does not read, such as `run --build-target` or `run --web --headless` | `devops/core/cli.py`                   | refused, naming the command that reads it                           |
-| an `embedded` build target that names no board                     | `devops/core/build.py`                                            | refused before anything is generated: there is no triple to build for |
+| an `embedded_device` build target that names no embedded device config                     | `devops/core/build.py`                                            | refused before anything is generated: there is no triple to build for |
 | cargo's `--target` on a `pill.py` command                           | `devops/core/cli.py`                                              | an error naming `--build-target`                                    |
 | an unknown key, a capability or a wrong value in a build target     | the settings resolver, through `pill_settings baked`              | the shipping build stops with the key's full path; a development run only warns |
 | something the render profile cannot draw and no allowed fallback covers | the capability check                                          | exit code 1 stops the build                                         |
@@ -296,13 +296,13 @@ On `pill_standalone`, `rendering` links `winit` and `pill_input` and turns on re
 - The renderer's **data crate** (`pill_rendering`: components, assets, the pipeline a project selects) is loaded first in every build, headless too. Projects depend on it, so their components exist in both cases.
 - The renderer's **module** draws, and it is loaded only when rendering is on. `pill_renderer` draws with the GPU and is the only renderer crate that links wgpu. `pill_software_renderer` draws on the processor, into a framebuffer.
 
-On a board there is no window. There, `rendering` makes the player attach the renderer to the display the project registered, as described in [Why does `--features rendering` matter?](targets/embedded_target.md#why-does-features-rendering-matter) in the embedded builds page.
+On an embedded device there is no window. There, `rendering` makes the player attach the renderer to the display the project registered, as described in [Why does `--features rendering` matter?](targets/embedded_device_target.md#why-does-features-rendering-matter) in the embedded device builds page.
 
 ### Which renderer does a build use?
 
-The project's renderer, on every platform. A build never swaps one renderer for another, and it picks the renderer by the same rules as a development run: [How does Pill pick the renderer?](../rendering/renderers_split.md#how-does-pill-pick-the-renderer) lists them, and [Which renderer may a board use?](../rendering/renderers_split.md#which-renderer-may-a-board-use) explains why an embedded build refuses `pill_renderer`.
+The project's renderer, on every platform. A build never swaps one renderer for another, and it picks the renderer by the same rules as a development run: [How does Pill pick the renderer?](../rendering/renderers_split.md#how-does-pill-pick-the-renderer) lists them, and [Which renderer may an embedded device use?](../rendering/renderers_split.md#which-renderer-may-an-embedded-device-use) explains why an embedded device build refuses `pill_renderer`.
 
-A build target cannot switch the renderer. The bundle generator reads the module list from the main part of `project_settings.yaml`, so a build cannot ask for a renderer its project does not load. To build for a board, the project enables `pill_software_renderer` in the main part of its file, as `examples/cube_esp32/cube_esp32_rust` does.
+A build target cannot switch the renderer. The bundle generator reads the module list from the main part of `project_settings.yaml`, so a build cannot ask for a renderer its project does not load. To build for an embedded device, the project enables `pill_software_renderer` in the main part of its file, as `examples/cube_esp32/cube_esp32_rust` does.
 
 ## How is the C# code configured?
 
@@ -318,11 +318,11 @@ A shipping build does not read the setting. The generator writes a bundle whose 
 - **The editor exists only in development mode.** `pill_editor` and `pill_web_editor` are development frontends. No shipping build compiles them, and only an editor builds an extension's `*_editor` crate.
 - **A host started by the dioxus CLI passes a target triple.** `dx` always builds with `--target <host triple>`, and Cargo folds the target into each crate's metadata hash. The host records the triple at compile time (`PILL_HOST_TARGET_TRIPLE`) and passes the same `--target` to its module builds, so the symbol names still match.
 - **Changing a choice rebuilds the engine.** The Cargo profile and the engine features are part of every crate's metadata hash, so switching between, for example, a `profiling` and a plain host, or between `debug` and `development-optimized`, compiles the engine again.
-- **A misspelled build name is refused.** `--build-target embedded.c7` asks the resolver about a build the project does not declare, and the build stops with a message naming it rather than passing the name to cargo.
-- **The editor does not run the capability check.** Only a build and the tests run `pill_shader_check`, so a project the board cannot draw is found when the embedded build starts.
-- **A board's file still has to describe the board it sits in.** Each folder holds one board's values, so a board and its numbers cannot be paired wrongly by a project; what a file says is still a claim about the hardware, and only a run on that board settles it.
+- **A misspelled build name is refused.** `--build-target embedded_device.esp32_c7` asks the resolver about a build the project does not declare, and the build stops with a message naming it rather than passing the name to cargo.
+- **The editor does not run the capability check.** Only a build and the tests run `pill_shader_check`, so a project the embedded device cannot draw is found when the embedded device build starts.
+- **An embedded device config's file still has to describe the embedded device it sits in.** Each folder holds one embedded device config's values, so an embedded device and its numbers cannot be paired wrongly by a project; what a file says is still a claim about the hardware, and only a run on that embedded device settles it.
 
-The limits of one target are on its own page: [Standalone builds](targets/standalone_target.md#exceptions-and-limitations), [Web builds](targets/web_target.md#exceptions-and-limitations) and [Embedded builds](targets/embedded_target.md#exceptions-and-limitations). The settings' limits, including the keys a shipped build reads outside the resolver, are in [Exceptions and limitations](project_settings.md#exceptions-and-limitations) of the project settings page, and [Which layers does a build read?](project_settings.md#which-layers-does-a-build-read) explains why a development run uses the base settings and never a build target's.
+The limits of one target are on its own page: [Standalone builds](targets/standalone_target.md#exceptions-and-limitations), [Web builds](targets/web_target.md#exceptions-and-limitations) and [Embedded device builds](targets/embedded_device_target.md#exceptions-and-limitations). The settings' limits, including the keys a shipped build reads outside the resolver, are in [Exceptions and limitations](project_settings.md#exceptions-and-limitations) of the project settings page, and [Which layers does a build read?](project_settings.md#which-layers-does-a-build-read) explains why a development run uses the base settings and never a build target's.
 
 ## Where is this in the code?
 
@@ -335,18 +335,18 @@ The limits of one target are on its own page: [Standalone builds](targets/standa
 - `modules/hosting/pill_development_host/src/config.rs` - `host_cargo_command`, the host's recorded Cargo profile and target triple, and the MSBuild configuration each C# profile names.
 - `modules/hosting/pill_development_host/src/build_runner.rs` - `apply_cargo_host_overrides` and the private module build folder.
 - `modules/hosting/pill_development_host/src/project_settings.rs` - the host's reading of the settings, its build overlays and the log lines for them, and the `host.csharp_profile` setting.
-- `modules/hosting/pill_settings/src/resolve.rs` - the one resolution: the project, its build, the board's file and the profile the bundle carries.
+- `modules/hosting/pill_settings/src/resolve.rs` - the one resolution: the project, its build, the embedded device config's file and the profile the bundle carries.
 - `devops/tools/pill.py` and `devops/core/cli.py` - the `run`, `build` and `settings` commands, every flag, and the combinations the command line refuses.
 - `devops/core/run.py` - the `cargo run` behind `pill.py run`.
-- `devops/core/build.py` - the shipping build behind `pill.py build`: the board settings, the capability check call, the baked settings, the C# profile, the size check and the copied files.
-- `devops/tools/generate_shipping_bundle.py` - the shipping bundle, the renderer check for embedded builds, the carried render profile, the C# `bin/` paths and the web app crate.
+- `devops/core/build.py` - the shipping build behind `pill.py build`: the embedded device config settings, the capability check call, the baked settings, the C# profile, the size check and the copied files.
+- `devops/tools/generate_shipping_bundle.py` - the shipping bundle, the renderer check for embedded device builds, the carried render profile, the C# `bin/` paths and the web app crate.
 - `devops/core/web.py` - the web build behind `pill.py build --build-target web` and `pill.py run --web`.
 - `devops/core/settings_tool.py` - the one way a script reaches the resolver: `resolve`, `baked` and `profile`.
 - `modules/csharp/Pill.CSharp.props` - `EnablePillAot` and what it turns on.
 - `modules/csharp/pill_csharp_bridge/src/backend.rs` - the CoreCLR and NativeAOT backends, and `shipped_or_baked`, which finds the C# files beside the executable.
 - `modules/hosting/pill_player/src/settings.rs` - applying a shipped build's baked settings once its modules have registered.
 - `modules/extensions/rendering/pill_software_renderer/modules/runtime/core/src/renderer.rs` - `set_build_profile` and `set_build_plan`, how a shipped build hands the renderer its profile and plan, and the `max_resolution` cap on the display.
-- `modules/extensions/rendering/pill_software_renderer/modules/runtime/core/src/settings.rs` - the renderer's own settings, which every board file and project writes.
+- `modules/extensions/rendering/pill_software_renderer/modules/runtime/core/src/settings.rs` - the renderer's own settings, which every embedded device config file and project writes.
 - [Build configurations (user guide)](../../user_guide/advanced/build_configurations.md) - how to pick and run a build configuration.
 - [Project settings inside the engine](project_settings.md) - build targets, the settings resolution and the values a shipped build bakes.
-- Each target's page lists its own code: [Standalone builds](targets/standalone_target.md#where-is-this-in-the-code), [Web builds](targets/web_target.md#where-is-this-in-the-code) and [Embedded builds](targets/embedded_target.md#configuration). The render profile and the capability check are in [Where does each part live?](../rendering/renderers_split.md#where-does-each-part-live).
+- Each target's page lists its own code: [Standalone builds](targets/standalone_target.md#where-is-this-in-the-code), [Web builds](targets/web_target.md#where-is-this-in-the-code) and [Embedded device builds](targets/embedded_device_target.md#configuration). The render profile and the capability check are in [Where does each part live?](../rendering/renderers_split.md#where-does-each-part-live).

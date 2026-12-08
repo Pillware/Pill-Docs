@@ -2,7 +2,7 @@
 
 ## Summary
 
-The GPU renderer, `pill_renderer`, draws the render frame with the graphics card through [wgpu](https://wgpu.rs). It is the renderer a project normally uses everywhere except on a board, and the only rendering crate that links a graphics library.
+The GPU renderer, `pill_renderer`, draws the render frame with the graphics card through [wgpu](https://wgpu.rs). It is the renderer a project normally uses everywhere except on an embedded device, and the only rendering crate that links a graphics library.
 
 Every update, its `render` method does as little work as it can. It keeps one GPU copy of every asset and rebuilds only the copies whose asset changed. It sorts the scene's instances so that everything sharing a shader, a material and a mesh becomes one instanced draw. It builds the pass chain's GPU objects once and reuses them until the chain, a shader or texture, or the window size changes. An update in which nothing changed rebuilds nothing.
 

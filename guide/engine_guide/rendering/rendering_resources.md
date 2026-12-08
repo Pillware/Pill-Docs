@@ -162,7 +162,7 @@ A project header with the same name as a module's hides the module's copy. **Why
 ### How do the two renderers run the cooked shader?
 
 - **The GPU renderer** builds a wgpu pipeline from the WGSL, per shader, and rebuilds it when the shader asset's content version moves. A few stages are embedded straight from the shared crate's cooked files: the default vertex and the simple lit fragment, which the GPU renderer's fallback shader is built from before any asset store exists.
-- **The software renderer** cannot run WGSL. It runs the four built-ins as Rust code that `pill_shader_translator` generated from their WGSL, and, with the `interpreter` build option on, interprets an edited built-in or a project shader from its WGSL text. A project's own shader does not run on a board yet. [The software renderer](software_renderer.md#how-do-shaders-run-on-the-processor) explains both paths.
+- **The software renderer** cannot run WGSL. It runs the four built-ins as Rust code that `pill_shader_translator` generated from their WGSL, and, with the `interpreter` build option on, interprets an edited built-in or a project shader from its WGSL text. A project's own shader does not run on an embedded device yet. [The software renderer](software_renderer.md#how-do-shaders-run-on-the-processor) explains both paths.
 
 ## What happens when a shader is edited while the project runs?
 

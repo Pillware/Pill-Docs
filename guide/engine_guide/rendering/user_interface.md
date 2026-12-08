@@ -191,7 +191,7 @@ Three reasons, from the most to the least strict:
 
 1. **One link unit cannot hold two copies of egui.** A renderer module is built separately from your project. If both linked egui, the renderer's DLL could end up with a second copy of egui built in a different way, which Windows cannot link together. Plain draw data needs no egui at all.
 2. **The renderer reloads on its own.** Edit the renderer, and it is rebuilt and swapped while your UI keeps running. If the renderer held egui state, a renderer reload would lose it.
-3. **Any producer can feed it.** A renderer draws a `DrawList`, not "an egui UI". Anything that can fill a `DrawList` can put UI on screen. The GPU renderer's own debug labels are a `DrawList` too, and so is the UI panel of the software renderer's `embedded_display` example, which publishes two quads into the slot by hand without egui.
+3. **Any producer can feed it.** A renderer draws a `DrawList`, not "an egui UI". Anything that can fill a `DrawList` can put UI on screen. The GPU renderer's own debug labels are a `DrawList` too, and so is the UI panel of the software renderer's `embedded_device_display` example, which publishes two quads into the slot by hand without egui.
 
 The project and the renderer never name each other. They meet in the `UiFrameSlot` resource, which both reach by its fixed shared name (see [Why rendering is split into crates and renderers](renderers_split.md#what-must-the-render-frame-never-hold)).
 
@@ -498,7 +498,7 @@ The project's UI and the renderers log under `engine::ui`. The theme lines are u
 | The editor's shell module and its tabs       | `modules/editor/pill_editor_shell/src/shell/`                                            |
 | The editor's overlay and child windows       | `modules/editor/pill_editor/src/overlay.rs`, `runner/windows.rs`                         |
 | A working example                            | `examples/pills/pills_rust/src/ui.rs`, `camera.rs`, `game.rs`, `res/ui/accent.theme`     |
-| A UI without egui                            | `modules/extensions/rendering/pill_software_renderer/examples/embedded_display/src/lib.rs` |
+| A UI without egui                            | `modules/extensions/rendering/pill_software_renderer/examples/embedded_device_display/src/lib.rs` |
 
 ## Where to read next
 

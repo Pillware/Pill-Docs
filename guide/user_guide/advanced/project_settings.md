@@ -180,7 +180,7 @@ Each place only needs the values it changes. Anything it leaves out falls throug
 
 > **Example:** physics gravity defaults to `-9.81`. Your `project_settings.yaml` sets `gravity_y: -4.0`, so the project uses `-4.0`. You add `gravity_y: -1.6` to your own `project_settings.local.yaml` to try something out, and your runs use `-1.6`. Everyone else still gets `-4.0`.
 
-Shipped builds add two more places: a build target, and the board an embedded build runs on. See [How do I give a shipped build its own values?](#how-do-i-give-a-shipped-build-its-own-values)
+Shipped builds add two more places: a build target, and the embedded device an embedded device build runs on. See [How do I give a shipped build its own values?](#how-do-i-give-a-shipped-build-its-own-values)
 
 ### How do I keep a setting only on my machine?
 
@@ -268,7 +268,7 @@ Write them under `build_target_overrides:`. That section is grouped by **fronten
 | ------------ | ------------------------------------------------- |
 | `standalone` | an executable for your computer                   |
 | `web`        | a page that runs in a browser                     |
-| `embedded`   | an image to flash onto a microcontroller board    |
+| `embedded_device`   | an image to flash onto an embedded device    |
 
 Each frontend has two optional parts:
 
@@ -283,11 +283,11 @@ build_target_overrides:
         pill_physics:
           physics:
             max_substeps: 4
-  embedded:
+  embedded_device:
     targets:
-      c6:
+      esp32_c6:
         device:
-          board: esp32_c6_devkitc_1_n8
+          embedded_device: esp32_c6_devkitc_1_n8
         modules:
           pill_software_renderer:
             max_resolution: [240, 280]
@@ -297,29 +297,29 @@ You pick the build with `--build-target`, spelled `<frontend>` or `<frontend>.<n
 
 ```powershell
 python devops/tools/pill.py build examples/my_project                              # standalone
-python devops/tools/pill.py build examples/my_project --build-target embedded.c6   # the c6 target
+python devops/tools/pill.py build examples/my_project --build-target embedded_device.esp32_c6   # the c6 target
 ```
 ```cmd
 REM standalone
 python devops/tools/pill.py build examples/my_project
 REM the c6 target
-python devops/tools/pill.py build examples/my_project --build-target embedded.c6
+python devops/tools/pill.py build examples/my_project --build-target embedded_device.esp32_c6
 ```
 ```bash
 python devops/tools/pill.py build examples/my_project                              # standalone
-python devops/tools/pill.py build examples/my_project --build-target embedded.c6   # the c6 target
+python devops/tools/pill.py build examples/my_project --build-target embedded_device.esp32_c6   # the c6 target
 ```
 
-A build target adds its values on top of the rest of the file. A build of `embedded.c6` reads the main part of the file, then `embedded.general`, then `embedded.c6`.
+A build target adds its values on top of the rest of the file. A build of `embedded_device.esp32_c6` reads the main part of the file, then `embedded_device.general`, then `embedded_device.esp32_c6`.
 
 Development runs ignore `build_target_overrides:`. They use the main part of the file, and the host's log lists the targets it skipped.
 
-> **Example:** `examples/cube_esp32/cube_esp32_rust` draws the same cube on several boards. Each of its build targets names a board under `device.board`, and sets the size of the display wired to it. `--build-target embedded.c6` builds for the ESP32-C6 DevKit, and `--build-target embedded.s3_psram` builds for the XIAO ESP32-S3 with PSRAM.
+> **Example:** `examples/cube_esp32/cube_esp32_rust` draws the same cube on several embedded device configs. Each of its build targets names an embedded device config under `device.embedded_device`, and sets the size of the display wired to it. `--build-target embedded_device.esp32_c6` builds for the ESP32-C6 DevKit, and `--build-target embedded_device.esp32_s3_psram` builds for the XIAO ESP32-S3 with PSRAM.
 
 Some rules apply to build targets:
 
-- **An embedded target names its board** with `device.board`. The board is a folder under `modules/frontends/pill_embedded/res/board_configs/`, and its own settings sit underneath everything the project writes. `device:` is only allowed under `embedded`.
-- **A board's hardware limits cannot be changed.** Settings such as the renderer's `tiers` or `filtering` say what the board's hardware can do, so only the board's folder sets them. If a project writes one, a development run warns and ignores the value, and a shipping build stops.
+- **An embedded device target names its embedded device config** with `device.embedded_device`. The embedded device config is a folder under `modules/frontends/pill_embedded/res/embedded_device_configs/`, and its own settings sit underneath everything the project writes. `device:` is only allowed under `embedded_device`.
+- **An embedded device's hardware limits cannot be changed.** Settings such as the renderer's `tiers` or `filtering` say what the embedded device's hardware can do, so only the embedded device config folder sets them. If a project writes one, a development run warns and ignores the value, and a shipping build stops.
 - **The project's identity stays the same.** A build target cannot change `name` or `build_binary_name`.
 - **A target cannot be named `general`**, because that name already means the frontend's shared values.
 - **Not every setting works in a build target yet.** A shipping build reads the list of extensions, their build options, `host.logging` and the `engine:` settings from the main part of the file. A build target that changes them has no effect on those values. Extension settings and the renderer's values work.
@@ -335,24 +335,24 @@ There are three ways, depending on what you want to know:
 - **For a shipped build, run `pill.py settings` with the project.** It prints every value that build would use, and where each one came from. Without `--build-target` it shows a `standalone` build. Add `--local_project_settings` to include your local file.
 
 ```powershell
-python devops/tools/pill.py settings examples/cube_esp32/cube_esp32_rust --build-target embedded.c6
+python devops/tools/pill.py settings examples/cube_esp32/cube_esp32_rust --build-target embedded_device.esp32_c6
 ```
 ```cmd
-python devops/tools/pill.py settings examples/cube_esp32/cube_esp32_rust --build-target embedded.c6
+python devops/tools/pill.py settings examples/cube_esp32/cube_esp32_rust --build-target embedded_device.esp32_c6
 ```
 ```bash
-python devops/tools/pill.py settings examples/cube_esp32/cube_esp32_rust --build-target embedded.c6
+python devops/tools/pill.py settings examples/cube_esp32/cube_esp32_rust --build-target embedded_device.esp32_c6
 ```
 
 Part of the output:
 
 ```text
-board esp32_c6_devkitc_1_n8
+embedded_device esp32_c6_devkitc_1_n8
 renderer pill_software_renderer
 engine.frame_breakdown = true  # project_settings.yaml
-pill_software_renderer.default_tier = "flat"  # board esp32_c6_devkitc_1_n8
-pill_software_renderer.max_resolution = [240, 280]  # target embedded.c6
-pill_software_renderer.tiers = ["flat", "gouraud"]  # board esp32_c6_devkitc_1_n8
+pill_software_renderer.default_tier = "flat"  # embedded_device esp32_c6_devkitc_1_n8
+pill_software_renderer.max_resolution = [240, 280]  # target embedded_device.esp32_c6
+pill_software_renderer.tiers = ["flat", "gouraud"]  # embedded_device esp32_c6_devkitc_1_n8
 ```
 
 ## What happens when a value is wrong?
