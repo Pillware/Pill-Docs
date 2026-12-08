@@ -258,7 +258,7 @@ If building the acceleration structures fails, the log says `ray tracing structu
 
 ## How is a present mode chosen?
 
-Surfaces present with vsync (`Fifo`) by default. `PILL_PRESENT_MODE=immediate` or `mailbox` asks for another mode, and an extra surface can ask through its `SurfaceOptions`. A mode the driver does not offer falls back to `Fifo`, with a warning. The log line `present mode chosen` says which mode each surface got.
+Surfaces present with vsync (`Fifo`) by default. The project's `engine.present_mode` setting asks for `immediate` or `low_latency`, and an extra surface can ask through its `SurfaceOptions`. A mode the driver does not offer falls back to vsync, with a warning. The log line `present mode chosen` says which mode each surface got. A shipped build bakes the setting at build time; `PILL__ENGINE__PRESENT_MODE` overrides it for one run.
 
 ## How do I see what the GPU renderer is doing?
 
@@ -281,26 +281,28 @@ The renderer logs under `engine::rendering`. Set `engine::rendering: debug` unde
 
 ### How do I measure GPU time?
 
-Set `PILL_GPU_PROFILE=1`. The renderer then logs each pass's GPU time, and the geometry passes' shader invocation counts, every 120 frames. A device without timestamp or pipeline statistics queries says so and runs without them. Tracy shows the CPU side through the zones named in [What does `render` do every update?](#what-does-render-do-every-update).
+Set `engine.gpu_profiling: true`, or `PILL__ENGINE__GPU_PROFILING=1` for one run. The renderer then logs each pass's GPU time, and the geometry passes' shader invocation counts, every 120 frames. A device without timestamp or pipeline statistics queries says so and runs without them. Tracy shows the CPU side through the zones named in [What does `render` do every update?](#what-does-render-do-every-update).
 
 Run these from the repository root:
 
 ```powershell
-$env:PILL_GPU_PROFILE = "1"
-$env:PILL_PRESENT_MODE = "immediate"   # uncap the frame rate while measuring
+$env:PILL__ENGINE__GPU_PROFILING = "1"
+$env:PILL__ENGINE__PRESENT_MODE = "immediate"   # uncap the frame rate while measuring
 python devops/tools/pill.py run examples/cube/cube_rust
 ```
 ```cmd
-set PILL_GPU_PROFILE=1
+set PILL__ENGINE__GPU_PROFILING=1
 REM Uncap the frame rate while measuring
-set PILL_PRESENT_MODE=immediate
+set PILL__ENGINE__PRESENT_MODE=immediate
 python devops/tools/pill.py run examples/cube/cube_rust
 ```
 ```bash
-export PILL_GPU_PROFILE="1"
-export PILL_PRESENT_MODE="immediate"   # uncap the frame rate while measuring
+export PILL__ENGINE__GPU_PROFILING="1"
+export PILL__ENGINE__PRESENT_MODE="immediate"   # uncap the frame rate while measuring
 python devops/tools/pill.py run examples/cube/cube_rust
 ```
+
+A shipped build reads no environment variable at runtime, so set the setting or the variable before `pill.py build` to bake it into that build.
 
 See [Profiling](../other/profiling.md) for Tracy and [Environment variables](../configurations/environment_variables.md) for every switch.
 

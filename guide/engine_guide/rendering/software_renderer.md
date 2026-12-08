@@ -180,7 +180,7 @@ With **double buffering**, the renderer alternates between two framebuffers, so 
 
 ### How large is the display?
 
-On a board, the display is the size of the `DisplayOutputSlot` the project registered. Everywhere else, it defaults to 240x240, the ST7789 display the first board build targets. `PILL_DISPLAY_WIDTH` and `PILL_DISPLAY_HEIGHT` change it. A value that is not a positive whole number is ignored, so a typo leaves the default display rather than a buffer with no pixels.
+On a board, the display is the size of the `DisplayOutputSlot` the project registered. Everywhere else, it starts at 240x240, the ST7789 display the first board build targets, and the project's `engine.display_size` setting changes it. A value that is not two positive whole numbers is ignored, so a typo leaves the default display rather than a buffer with no pixels. The render profile's `max_resolution` still caps the surface.
 
 The window's size never changes the display. Resizing the window only stretches the same frame, which is what a preview needs: the picture looks the same on the display and in a 960x960 window.
 
@@ -209,20 +209,19 @@ On a board, the player adds its own sections around the draw: waiting for the di
 To run the renderer's own example project in a window, from the repository root:
 
 ```powershell
-$env:PILL_DISPLAY_WIDTH = "240"
-$env:PILL_DISPLAY_HEIGHT = "280"
+$env:PILL__ENGINE__DISPLAY_SIZE = "240,280"
 python devops/tools/pill.py run modules/extensions/rendering/pill_software_renderer/examples/embedded_display
 ```
 ```cmd
-set PILL_DISPLAY_WIDTH=240
-set PILL_DISPLAY_HEIGHT=280
+set PILL__ENGINE__DISPLAY_SIZE=240,280
 python devops/tools/pill.py run modules/extensions/rendering/pill_software_renderer/examples/embedded_display
 ```
 ```bash
-export PILL_DISPLAY_WIDTH="240"
-export PILL_DISPLAY_HEIGHT="280"
+export PILL__ENGINE__DISPLAY_SIZE="240,280"
 python devops/tools/pill.py run modules/extensions/rendering/pill_software_renderer/examples/embedded_display
 ```
+
+The same value can be written as `engine.display_size: [240, 280]` in `project_settings.yaml`. A shipped build bakes it at build time, so a program reads no environment variable for it at runtime.
 
 `embedded_display` is a complete project, a textured quad, a light, a UI panel and debug lines, that enables `pill_rendering` and `pill_software_renderer` and nothing else.
 

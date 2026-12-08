@@ -105,6 +105,20 @@ A setting's path inside its entry is `group.key`, or `key` alone. Its full path 
 
 Three: `host`, `engine` and `editor`. They are `HOST_SETTINGS`, `ENGINE_SETTINGS` and `EDITOR_SETTINGS` in `pill_development_host/src/project_settings.rs`, and they sit at the top level of the file. `pill_engine_core` names them in `HOST_ENTRIES`, and `is_host_entry` tells them apart from modules.
 
+The engine values no module owns are declared there, because a frontend applies them itself:
+
+| Setting | Default | What it does |
+| --- | --- | --- |
+| `host.watch_debounce_ms` | `60` | How long the file watchers collect a burst of events before it counts as one change |
+| `engine.present_mode` | `vsync` | How the window presents: `vsync`, `low_latency` or `immediate`; a refused mode presents with vsync |
+| `engine.display_size` | `[]` | The size a processor renderer draws at in a window, as `[width, height]`; empty keeps its own size |
+| `engine.gpu_profiling` | `false` | Whether the renderer times its passes on the graphics device |
+| `engine.parallel_slice_size` | `0` | How many entities one parallel slice holds; `0` sizes each slice from the query's components |
+
+Every one is read at startup. A shipped build bakes them into the program, so a program reads no environment
+variable for them at runtime. [Which settings replaced an environment variable?](environment_variables.md#which-settings-replaced-an-environment-variable)
+shows the variables they replace and the `PILL__` override form.
+
 Every other entry is a module's, and sits under `modules:` in the file.
 
 ### How does a module declare its runtime settings?

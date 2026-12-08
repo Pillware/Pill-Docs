@@ -147,7 +147,9 @@ On quit the same splash comes back in its closing posture: one section per modul
 
 No. It draws **only when something asks for it**: input, a changed snapshot, a resize, a running animation, egui asking to repaint, or the project moving something. An idle editor sleeps until the next periodic poll, so it does not keep a CPU core busy. The log says `[editor] frame idle` when it starts sleeping.
 
-`PILL_EDITOR_CONTINUOUS_REDRAW=1` turns this off and draws every frame, which is useful for measuring frame times.
+`editor.continuous_redraw: true` in `preferences.yaml` turns this off and draws every frame, which is useful for
+measuring frame times. The editor reads the startup preferences before its first window, so the change applies at
+the next start.
 
 ---
 
@@ -350,7 +352,7 @@ The editor keeps its own state in a per-user folder: `%LOCALAPPDATA%` on Windows
 | ---------------------------- | ---------------------------------------------------------------------------------------------- |
 | `editor_egui_layout.yaml`    | The dock layout: which tabs are where, split sizes, open scene views. Versioned; an older schema falls back to the default layout. |
 | `editor_egui_recovery.yaml`  | The arrangement and selection, saved on a slow cadence and on change, so a killed editor restores them on the next start. |
-| `preferences.yaml`           | Editor-wide preferences (keymap, history limits, snapping steps, the user theme) and a per-project entry remembering the gizmo tool. Read live: an edit applies while the editor runs. |
+| `preferences.yaml`           | Editor-wide preferences (keymap, history limits, snapping steps, the user theme) and a per-project entry remembering the gizmo tool. Read live, except the three startup switches `editor.continuous_redraw`, `editor.ui_overlay` and `editor.detached_views`, which apply at the next start. |
 | `keybindings.yaml`           | Shortcut overrides. Also read live.                                                            |
 
 The **project's** data is saved where it always is: `.scene` files and assets under the project's `res/`, and the editor's project theme in `res/editor/` (never shipped).

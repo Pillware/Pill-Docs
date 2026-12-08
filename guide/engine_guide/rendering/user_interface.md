@@ -428,7 +428,7 @@ Each scene view and the Game view is its **own child window**, a surface the pro
 - The executable moves each child window to its rectangle, so the scene shows through the hole.
 - On Windows, the overlay is a DirectComposition layer: the desktop compositor blends it over the child windows pixel by pixel, so menus and the floating toolbox draw over the scene with transparency.
 
-Where composition is not available, or with `PILL_EDITOR_NO_OVERLAY=1`, the editor falls back to drawing the UI into the window's own surface. The UI is then opaque, and a scene child window hides any UI drawn over it.
+Where composition is not available, or with `editor.ui_overlay: false` in the editor's preferences, the editor falls back to drawing the UI into the window's own surface. The UI is then opaque, and a scene child window hides any UI drawn over it.
 
 The web editor does the same with two canvases: the scene on one, and the UI on a transparent canvas above it.
 

@@ -446,7 +446,7 @@ The overlay is where the UI's pixels go. Its mode decides whether the scene can 
 | -------------------- | ------------ | --------------------------------------------------------------------------------------------------------------- | ------------ | ----------------------------------------------------- |
 | `Composition`        | Windows      | A DirectComposition visual on a topmost target over the main window; wgpu draws into it through `SurfaceTargetUnsafe::CompositionVisual` (DX12 only) | Yes          | The default on Windows                                |
 | `Floating`           | Linux (X11)  | A separate undecorated window, transparent, ignoring the pointer, kept over the client area and shown only while the editor has focus | Yes          | The default on Linux                                  |
-| `Window`             | Every platform | The main window's own surface; the child windows sit above it                                                 | No           | `PILL_EDITOR_NO_OVERLAY=1`, or the overlay was refused |
+| `Window`             | Every platform | The main window's own surface; the child windows sit above it                                                 | No           | `editor.ui_overlay: false`, or the overlay was refused |
 
 **Why DirectComposition on Windows?** A normal swapchain on the main window cannot be transparent over a child window. A composition visual on a topmost target can: the desktop compositor blends it above every child surface, pixel by pixel. The composition device is created only in the executable, through the `windows` crate. If a shared DLL created it, every hot patch of that DLL would import `dcomp.dll`.
 
@@ -507,7 +507,8 @@ The editor draws an update only when something asks for one; [How the editor wor
 - **egui's own repaint request.** `frame_from_output` takes the earliest `repaint_delay` any viewport asked for, ignoring egui's "never" value, and stores it in `repaint_after`. The executable only checks whether a request was made, so a delayed request is drawn at once.
 - **A changed snapshot.** The executable compares each new `EditorSnapshot` with the last one field by field. Its `frame_index` and the console's lines are left out, so an idle editor whose console is filling does not draw every update; the 250 ms idle poll draws those lines instead.
 
-`PILL_EDITOR_CONTINUOUS_REDRAW=1` draws every update, which is what you want when you measure the shell's cost.
+`editor.continuous_redraw: true` draws every update, which is what you want when you measure the shell's cost. The
+editor reads it before its first window, so it applies at the next start.
 
 ---
 

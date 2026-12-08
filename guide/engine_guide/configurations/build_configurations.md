@@ -180,13 +180,15 @@ The final command runs from `modules/frontends/pill_embedded/`:
 # Environment:
 #   RUSTFLAGS=""
 #   CARGO_TARGET_DIR=<drive>:\p
-#   MCU=esp32c6
-#   PILL_EMBEDDED_BOARD=esp32_c6_devkitc_1_n8
+#   MCU=esp32c6                                  (written by the build from the board)
+#   PILL_EMBEDDED_BOARD=esp32_c6_devkitc_1_n8    (written by the build from device.board)
 #   ESP_IDF_SDKCONFIG_DEFAULTS=<target folder>/pill-sdkconfig.defaults
 cargo +esp build --offline --profile release-embedded --package pill_embedded --no-default-features --features espidf --target riscv32imac-esp-espidf -Zbuild-std=std,panic_abort
 ```
 
-The board's `board.yaml` supplies `MCU` and the `--target` triple. `--features rendering` on the `pill.py` line adds `--features rendering` here.
+The board's `board.yaml` supplies the `--target` triple, and the build writes `MCU` and `PILL_EMBEDDED_BOARD` from
+that board. A value set by hand in either is ignored, with a printed notice. `--features rendering` on the `pill.py`
+line adds `--features rendering` here.
 
 ### A web build
 

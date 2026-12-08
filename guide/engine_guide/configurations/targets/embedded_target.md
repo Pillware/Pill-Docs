@@ -62,7 +62,7 @@ Four things. The first two are settings; the last two are code only the project 
 1. **The software renderer.** The project enables `pill_rendering` and `pill_software_renderer` under `modules:`. An embedded build that links a renderer not written for the board stops before cargo runs; see [Which renderer may a board use?](../../rendering/renderers_split.md#which-renderer-may-a-board-use).
 2. **A build target that names the board**, under `build_target_overrides.embedded`, either in the target itself or in the frontend's `general` overlay. The target can also change the renderer's choices for that board, such as `default_tier` or `max_resolution`.
 3. **A display driver.** A type that implements `DisplayOutput` from the renderer contract and sends each finished picture, a **display frame**, to the display. The project inserts it into the world as a `DisplayOutputSlot` resource from its `init`. Without one, the image runs headless.
-4. **The display's wiring per board**, when the project supports several boards. The build tells the project's `build.rs` which board it builds for, through `PILL_EMBEDDED_BOARD`.
+4. **The display's wiring per board**, when the project supports several boards. The build writes the target's board into `PILL_EMBEDDED_BOARD`, which `build.rs` reads.
 
 > **Example:** `examples/cube_esp32/cube_esp32_rust` draws a spinning cube on an ST7789 display over SPI.
 >
@@ -148,7 +148,7 @@ With `engine.frame_breakdown: true`, the console also gets a block every few sec
 
 `pill.py build` turns into an embedded build when `--build-target` names the `embedded` frontend, usually as `embedded.<name>`. `devops/core/build.py` then runs these steps:
 
-1. **Ask the settings resolver what the build is.** It answers with the board the target names, the triple and chip from that board's `board.yaml`, and the target's `device.flash_use_limit_percent`. The board's name is set in `PILL_EMBEDDED_BOARD`. A target that names no board, neither itself nor in `embedded.general`, is refused here: without a board there is no triple to build for.
+1. **Ask the settings resolver what the build is.** It answers with the board the target names, the triple and chip from that board's `board.yaml`, and the target's `device.flash_use_limit_percent`. The build writes the board's name into `PILL_EMBEDDED_BOARD`. A target that names no board, neither itself nor in `embedded.general`, is refused here: without a board there is no triple to build for.
 2. **Check the environment.** The build stops at once when no ESP-IDF environment is exported (`IDF_PATH`, or `ESP_IDF_PATH`). Without it, `esp-idf-sys` would download an ESP-IDF of its own and fail minutes later on its compiler version.
 3. **Run the capability check.** It compares what the project draws with the board's render profile, takes the allowed fallbacks with a warning, and stops the build at anything else. See [What does the capability check do?](../../rendering/renderers_split.md#what-does-the-capability-check-do).
 4. **Bake the settings and generate the shipping bundle**, as a standalone build does. The bundle also carries the build's whole render profile and the resolved plan; the renderer follows both on the board, so each material draws at the tier the check agreed to.
@@ -230,8 +230,11 @@ The build writes the combined settings to `pill-sdkconfig.defaults` in cargo's o
 > **Example:** you build `embedded.c6` for the DevKitC-1, then `embedded.c6_xiao` for the XIAO ESP32C6. Both boards build for `riscv32imac-esp-espidf`, so both builds use the same ESP-IDF output folder. The second build writes a `pill-sdkconfig.defaults` that ends with the XIAO's 4 MB flash and its console setting, which differs from the first build's file. So the build deletes the `sdkconfig` the DevKitC-1 build left behind, and ESP-IDF configures the XIAO image for 4 MB of flash instead of 8.
 :::
 
-::: details What if `PILL_EMBEDDED_BOARD` is set by hand?
-It overrides the build target's board for the ESP-IDF settings, the flash layout and the project's `build.rs`, but not for the settings resolver, which reads `device.board` only. The render profile, the capability check and the baked settings then still follow the target's board, and the two can disagree.
+::: details What if `PILL_EMBEDDED_BOARD` or `MCU` is set by hand?
+Nothing: the build ignores it. The board comes from the target's `device.board` alone, and the build writes that
+board into `PILL_EMBEDDED_BOARD` and its chip into `MCU` before the project's `build.rs` and the ESP-IDF tools read
+them. A different value in the environment is reported with a printed notice and replaced, so the SDK settings, the
+flash layout, the pins and the chip can never describe two different boards.
 :::
 
 ### How do I add a board?
@@ -317,10 +320,10 @@ The `size` tool is `riscv32-esp-elf-size` or `xtensa-esp-elf-size`, found on `PA
 | Variable                     | Effect                                                                                                            |
 | ---------------------------- | ----------------------------------------------------------------------------------------------------------------- |
 | `IDF_PATH`                   | the ESP-IDF checkout to build against; set by ESP-IDF's export script, and required                              |
-| `PILL_EMBEDDED_BOARD`        | the board folder, set by the build from `device.board`; set by hand, it overrides the SDK settings and the layout |
+| `PILL_EMBEDDED_BOARD`        | the board folder, written by the build from `device.board`; a hand-set value is ignored                           |
 | `PILL_EMBEDDED_TARGET_DIR`   | cargo's output folder, instead of `<drive>:\p`                                                                    |
 | `PILL_ARTIFACTS_DIR`         | the folder the files are copied to, instead of a dated one                                                        |
-| `MCU`                        | the chip, set by the build from `board.yaml` unless it is already set                                             |
+| `MCU`                        | the chip, written by the build from `board.yaml`; a different hand-set value is replaced with a notice           |
 | `ESP_IDF_SDKCONFIG_DEFAULTS` | the ESP-IDF settings file; when it is already set, the build uses it as is and writes none                        |
 
 **Code.**

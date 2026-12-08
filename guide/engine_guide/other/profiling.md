@@ -283,7 +283,7 @@ Tracy needs a plot name with a `'static` lifetime, but metric names are built at
 
 The renderer measures its passes with GPU timestamp queries and sends the results to a `GPU` timeline in Tracy.
 
-GPU profiling only runs when `PILL_GPU_PROFILE` is set, because the queries cost GPU time in every update. When it is set and the device supports `TIMESTAMP_QUERY` and `TIMESTAMP_QUERY_INSIDE_ENCODERS`, the renderer creates a `Profiler` (`rendering/pill_renderer/modules/runtime/src/profiler.rs`).
+GPU profiling only runs when `engine.gpu_profiling` is `true`, because the queries cost GPU time in every update. When it is on and the device supports `TIMESTAMP_QUERY` and `TIMESTAMP_QUERY_INSIDE_ENCODERS`, the renderer creates a `Profiler` (`rendering/pill_renderer/modules/runtime/src/profiler.rs`). The setting is read before the renderer attaches, and a shipped build bakes it at build time.
 
 The profiler records each update's queries into one slot of an eight-slot ring, and reads a slot back only after the GPU has finished with it. No update waits for a readback. If a slot is still waiting when its turn comes again, that update records no queries rather than overwrite results that have not been read.
 
@@ -293,7 +293,7 @@ The Tracy side follows the viewer's connection:
 2. Each pass becomes a `GpuTimelineSpan`. When its timestamps arrive, the span uploads them to the timeline.
 3. When the viewer disconnects, the profiler drops the timeline and discards the spans still waiting. Those spans belong to a timeline the viewer no longer knows.
 
-Independently of Tracy, the renderer also logs pass times and shader invocation counts every 120 updates while `PILL_GPU_PROFILE` is set.
+Independently of Tracy, the renderer also logs pass times and shader invocation counts every 120 updates while `engine.gpu_profiling` is on.
 
 ## Exceptions and limitations
 
