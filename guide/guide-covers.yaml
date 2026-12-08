@@ -278,7 +278,9 @@ pages:
       - modules/extensions
       - modules/extensions/pill_physics
       - modules/extensions/pill_spline
+      - modules/hosting/pill_development_host/src/config.rs
       - modules/hosting/pill_development_host/src/extension.rs
+      - modules/hosting/pill_development_host/src/generated_members.rs
       - modules/hosting/pill_development_host/src/native_library.rs
       - modules/hosting/pill_development_host/src/reload.rs
     verified_at: null
