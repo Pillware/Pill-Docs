@@ -167,17 +167,17 @@ Name the build with `--build-target embedded.<name>`. The build target, under `b
 
 ```powershell
 python devops/tools/pill.py build examples/cube_esp32/cube_esp32_rust --build-target embedded.c6                      # logs only
-python devops/tools/pill.py build examples/cube_esp32/cube_esp32_rust --build-target embedded.c6 --features rendering # draws on the panel
+python devops/tools/pill.py build examples/cube_esp32/cube_esp32_rust --build-target embedded.c6 --features rendering # draws on the display
 ```
 ```cmd
 REM logs only
 python devops/tools/pill.py build examples/cube_esp32/cube_esp32_rust --build-target embedded.c6
-REM draws on the panel
+REM draws on the display
 python devops/tools/pill.py build examples/cube_esp32/cube_esp32_rust --build-target embedded.c6 --features rendering
 ```
 ```bash
 python devops/tools/pill.py build examples/cube_esp32/cube_esp32_rust --build-target embedded.c6                      # logs only
-python devops/tools/pill.py build examples/cube_esp32/cube_esp32_rust --build-target embedded.c6 --features rendering # draws on the panel
+python devops/tools/pill.py build examples/cube_esp32/cube_esp32_rust --build-target embedded.c6 --features rendering # draws on the display
 ```
 
 The build needs ESP-IDF 5.1.3 with its environment exported, and the espup `esp` Rust toolchain. `examples/cube_esp32/README.md` lists the setup steps.

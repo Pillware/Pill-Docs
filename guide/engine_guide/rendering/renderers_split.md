@@ -33,7 +33,7 @@ This page assumes you have read the [Rendering overview](rendering_overview.md).
 | `pill_rendering_core`    | filling the render frame, camera and projection maths, draw order, picking maths | no                   | nothing                                     | compiled into whichever renderer runs            |
 | `pill_rendering_shaders` | the built-in HLSL shaders and, for the GPU renderer, their cooked WGSL       | no                       | nothing                                     | compiled into the GPU renderer                   |
 | `pill_renderer`          | the GPU renderer                                                             | **wgpu**                 | the `rendering` system only                 | only when there is a window to draw into         |
-| `pill_software_renderer` | the software renderer and its rasterizer                                     | no                       | the `rendering` system only                 | only when there is a window or a panel           |
+| `pill_software_renderer` | the software renderer and its rasterizer                                     | no                       | the `rendering` system only                 | only when there is a window or a display           |
 
 ## Why is drawing kept apart from everything else?
 
@@ -60,10 +60,10 @@ The trait, `PillRenderer`, is what a frontend calls every update:
 | `attach_surface`, `detach_surface`, `set_surface_ready` | adds or removes another window, or says whether one may present now      |
 | `invalidate_assets`                     | forgets what was uploaded, so the next `render` rebuilds everything                       |
 | `take_snapshot_results`                 | hands over the editor's picks and previews the GPU has finished                           |
-| `panel_frame`, `set_panel_byte_order`   | for a renderer that draws on the processor: the finished pixels, and the byte order to store them in |
-| `capabilities`, `metrics`, `panel_handover` | what the renderer can do, what the last update cost, and how it hands frames to a panel |
+| `display_frame`, `set_frame_byte_order`   | for a renderer that draws on the processor: the finished pixels, and the byte order to store them in |
+| `capabilities`, `metrics`, `frame_handover` | what the renderer can do, what the last update cost, and how it hands frames to a display |
 
-Only `render`, `resize_surface`, `set_surface_viewport` and `invalidate_assets` have no default. The others answer "not supported" or "nothing", which is what a renderer with one surface and no panel needs.
+Only `render`, `resize_surface`, `set_surface_viewport` and `invalidate_assets` have no default. The others answer "not supported" or "nothing", which is what a renderer with one surface and no display needs.
 
 Besides the trait, the contract holds the data that crosses between the world and any renderer:
 
@@ -73,7 +73,7 @@ Besides the trait, the contract holds the data that crosses between the world an
 - surfaces and camera bindings (`SurfaceId`, `SurfaceCameras`);
 - debug drawing and component gizmos (`DebugDraw`, `GizmoRegistry`);
 - the editor's requests: selection outlines, picks, previews and snapshots, under `editor`;
-- where a board's pixels go when no window shows them (`PanelOutputSlot`).
+- where a board's pixels go when no window shows them (`DisplayOutputSlot`).
 
 ### Why isn't the renderer's own data in the contract?
 
@@ -174,14 +174,14 @@ The same renderer code is reached in four ways, and a headless run uses a stub.
 | development, windowed           | a DLL the development host builds and loads | the `pill_renderer_attach` export, which blocks until the renderer exists  |
 | shipping, windowed              | linked statically into the executable       | the crate's `attach` function, which returns an `AttachFuture` the frontend blocks on |
 | browser                         | linked statically, compiled to WebAssembly  | the same future, awaited, because a browser cannot block                   |
-| board                           | linked statically into the image            | attached with no window, at the size of the panel the project registered   |
+| board                           | linked statically into the image            | attached with no window, at the size of the display the project registered   |
 | headless, any mode              | not loaded                                  | `HeadlessRenderer`                                                         |
 
 `attach` returns a future because creating a GPU device takes time, and a browser only finishes that work once control returns to its event loop. The software renderer returns a future too, so both renderers are attached the same way, even though it only allocates its framebuffer.
 
 In development, the renderer crosses the DLL boundary as a boxed `PillRenderer` behind a raw pointer. The host wraps it in a module renderer, calls the trait through it, and hands it back to the module's `pill_renderer_detach` export to be dropped. The module allocated the renderer, so the module frees it, while its DLL is still loaded. Attach and detach are two separate named exports, so a missing one fails at load time with its name.
 
-On a board, there is no window. The project inserts a `PanelOutputSlot` resource holding the code that sends pixels to its panel, and the player attaches the renderer at that panel's size. [The software renderer](software_renderer.md#how-do-the-pixels-reach-a-screen) explains what happens to the pixels after that.
+On a board, there is no window. The project inserts a `DisplayOutputSlot` resource holding the code that sends pixels to its display, and the player attaches the renderer at that display's size. [The software renderer](software_renderer.md#how-do-the-pixels-reach-a-screen) explains what happens to the pixels after that.
 
 ## What happens when rendering code is hot reloaded?
 
@@ -236,7 +236,7 @@ The resources that cross the DLL boundary each have a **pinned shared name**: th
 | `CameraComponent`                                       | `pill_rendering::CameraComponent`                     |
 | `MeshRendererComponent`, `DirectionalLightComponent`, `AmbientLightComponent` | `pill_rendering::<type name>`   |
 | `TransformComponent`                                    | `pill_engine::TransformComponent`                     |
-| `SurfaceCameras`, `DebugDraw`, `GizmoRegistry`, `PanelOutputSlot` | `pill_renderer_api::<type name>`            |
+| `SurfaceCameras`, `DebugDraw`, `GizmoRegistry`, `DisplayOutputSlot` | `pill_renderer_api::<type name>`            |
 | `SelectionOutlines`, `PickRequests`, `PickResults`, `PreviewRequests`, `PreviewResults`, `SnapshotRequests`, `SnapshotResults` | `pill_renderer_api::<type name>` |
 
 A resource can also list the names it was stored under before. `RenderFrame` still answers to `pill_master_renderer::RenderFrame`, so a snapshot saved before the rename still finds its value.
@@ -300,7 +300,7 @@ A key in that file is either a **capability**, which only the board may state, o
 - **Capabilities** are what the hardware can do: `tiers`, `pass_kinds`, `offscreen_formats`, `filtering`, `mipmaps`, `cubemaps`, `shader_features` and the others the renderer marks as board-only. A project that writes one is refused, because a project cannot give a chip a feature it does not have.
 - **Choices** include `default_tier`, the three memory budgets, `max_extra_outputs`, `depth_bits`, `max_resolution`, `double_buffering`, `on_unsupported` and `accept_fallbacks`. A build target sets them in its own overlay instead of needing a board file of its own.
 
-> **Example:** the cube example's panel is 240x280, while the C6 board's file assumes 240x240. Each of the example's builds sets `max_resolution: [240, 280]` under `modules.pill_software_renderer`, so the capability check measures the framebuffer and depth buffer at the panel's real size.
+> **Example:** the cube example's display is 240x280, while the C6 board's file assumes 240x240. Each of the example's builds sets `max_resolution: [240, 280]` under `modules.pill_software_renderer`, so the capability check measures the framebuffer and depth buffer at the display's real size.
 
 Memory budgets are measured, not guessed. A budget stays unset until a board reports it, because an unmeasured budget is not the same as a budget of zero.
 
@@ -356,7 +356,7 @@ Add `--plan <path>` to also write the resolved plan.
 
 ## How does the software renderer use the render profile?
 
-The shipping bundle carries the whole render profile, with the build target's changes already applied, as a value the generated code builds. When the renderer attaches to the panel, the player hands it that profile, and the software renderer follows it from the first update. Nothing is looked up or parsed on the board.
+The shipping bundle carries the whole render profile, with the build target's changes already applied, as a value the generated code builds. When the renderer attaches to the display, the player hands it that profile, and the software renderer follows it from the first update. Nothing is looked up or parsed on the board.
 
 ```text
  board_configs/<board>/pill_software_renderer.yaml
@@ -378,13 +378,13 @@ Applying the profile changes three things:
 
 - **The renderer's shading tier** becomes `default_tier`, lowered to a tier the profile allows. A material that asks for no tier draws at the renderer's tier. A material that asks for one draws at that tier, lowered to what the profile allows and never finer than the renderer's tier.
 - **The texture budget and the use of mipmaps** follow the profile.
-- **`double_buffering`** decides how each finished picture reaches the panel:
+- **`double_buffering`** decides how each finished picture reaches the display:
 
-| `double_buffering`  | How each finished picture reaches the panel                                                      |
+| `double_buffering`  | How each finished picture reaches the display                                                      |
 | ------------------- | ------------------------------------------------------------------------------------------------ |
-| `unavailable`       | one framebuffer: drawing and the transfer to the panel take turns                                |
-| `internal_strips`   | the picture goes out in strips through a second buffer in internal RAM, while the next strip is drawn; only for a panel that accepts strips |
-| `psram_framebuffer` | a second framebuffer in PSRAM: the panel reads one picture while the next one is drawn           |
+| `unavailable`       | one framebuffer: drawing and the transfer to the display take turns                                |
+| `internal_strips`   | the picture goes out in strips through a second buffer in internal RAM, while the next strip is drawn; only for a display that accepts strips |
+| `psram_framebuffer` | a second framebuffer in PSRAM: the display reads one picture while the next one is drawn           |
 
 > **Example:** the C6 board draws flat by default, so on a C6 every material draws flat, even one that asks for Gouraud. The cube example's `c6_gouraud` build target sets `default_tier: gouraud`, which raises the renderer's tier: materials that ask for Gouraud, or for no tier at all, then draw at Gouraud. A flat-against-Gouraud comparison is one build apart.
 
@@ -419,10 +419,10 @@ This catches a component that only another renderer's data crate draws. The list
 
 | What                                             | Where                                                                                                                            |
 | ------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------- |
-| `PillRenderer`, `HeadlessRenderer`, `PanelFrame` | `modules/rendering/pill_renderer_api/src/api.rs`                                                                                 |
+| `PillRenderer`, `HeadlessRenderer`, `DisplayFrame` | `modules/rendering/pill_renderer_api/src/api.rs`                                                                                 |
 | The render frame and the pass vocabulary         | `modules/rendering/pill_renderer_api/src/frame.rs`                                                                               |
 | The light block                                  | `modules/rendering/pill_renderer_api/src/lights.rs`                                                                              |
-| The panel output a board registers               | `modules/rendering/pill_renderer_api/src/panel_output.rs`                                                                        |
+| The display output a board registers               | `modules/rendering/pill_renderer_api/src/display_output.rs`                                                                        |
 | The data crate                                   | `modules/extensions/rendering/pill_rendering_core/modules/runtime/data/`                                                         |
 | The shared logic                                 | `modules/extensions/rendering/pill_rendering_core/modules/runtime/core/`                                                         |
 | The shared shader sources                        | `modules/extensions/rendering/pill_rendering_core/modules/runtime/shaders/`                                                      |
@@ -435,7 +435,7 @@ This catches a component that only another renderer's data crate draws. The list
 | Loading and reloading a renderer                 | `modules/hosting/pill_development_host/src/renderer_module.rs`, `runtime.rs`                                                     |
 | The attach and detach exports                    | each renderer's `src/module_entry.rs`                                                                                            |
 | Calling `render` every update                    | `modules/hosting/pill_player/src/rendering.rs`                                                                                   |
-| Attaching to a board's panel                     | `modules/hosting/pill_player/src/panel_rendering.rs`                                                                             |
+| Attaching to a board's display                     | `modules/hosting/pill_player/src/display_rendering.rs`                                                                             |
 
 ## Where to read next
 

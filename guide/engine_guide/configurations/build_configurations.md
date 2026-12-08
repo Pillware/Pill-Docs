@@ -33,7 +33,7 @@ Three further choices sit inside a build: the **Cargo profile** (optimization an
 | --- | --- | --- |
 | Mode | `pill_standalone` features `development` / `shipping` | whether the development host or the generated shipping bundle provides the project |
 | Cargo profile | `cargo --profile` (`pill.py build --rust-profile`) | optimization; the `release` profiles also mean static linking and fat LTO |
-| Drawing | the `rendering` feature | whether a renderer draws: on a window on the desktop, on the panel on a board |
+| Drawing | the `rendering` feature | whether a renderer draws: on a window on the desktop, on the display on a board |
 | C# profile | `--csharp-profile`, or `host.csharp_profile` in development | whether the C# project and runtime are built optimized: `debug` (the development default) or `release` (the shipping default) |
 
 ## Why are there two modes?
@@ -121,7 +121,7 @@ An embedded build is the shipping pipeline aimed at a microcontroller board. It 
 
 `pill.py build` makes one when `--build-target` names the `embedded` frontend, usually as `embedded.<name>`, and the build target's `device.board` picks the board. `pill_embedded` is a Cargo workspace of its own, which `modules/` excludes, because its SDK crate cannot be resolved by a host build.
 
-On a board, `--features rendering` turns on two features with that name. The project's own feature builds its drawing code and registers the panel. `pill_embedded`'s feature attaches the renderer to that panel and hands it every finished picture. Without the flag, the image runs headless and only logs.
+On a board, `--features rendering` turns on two features with that name. The project's own feature builds its drawing code and registers the display. `pill_embedded`'s feature attaches the renderer to that display and hands it every finished picture. Without the flag, the image runs headless and only logs.
 
 [Embedded builds](targets/embedded_target.md) describes the steps, how each one differs from a desktop build, the board folders, what runs on the board, flashing and the size check.
 
@@ -315,7 +315,7 @@ On `pill_standalone`, `rendering` links `winit` and `pill_input` and turns on re
 - The renderer's **data crate** (`pill_rendering`: components, assets, the pipeline a project selects) is loaded first in every build, headless too. Projects depend on it, so their components exist in both cases.
 - The renderer's **module** draws, and it is loaded only when rendering is on. `pill_renderer` draws with the GPU and is the only renderer crate that links wgpu. `pill_software_renderer` draws on the processor, into a framebuffer.
 
-On a board there is no window. There, `rendering` makes the player attach the renderer to the panel the project registered, as described in [Why does `--features rendering` matter?](targets/embedded_target.md#why-does-features-rendering-matter) in the embedded builds page.
+On a board there is no window. There, `rendering` makes the player attach the renderer to the display the project registered, as described in [Why does `--features rendering` matter?](targets/embedded_target.md#why-does-features-rendering-matter) in the embedded builds page.
 
 ### Which renderer does a build use?
 
@@ -355,7 +355,7 @@ A shipping build does not read the setting. `build.py` builds C# in `Release` un
 ### Known issues
 
 - **The board follows the render profile, not the resolved plan.** The bundle embeds the plan, but nothing on the board reads it: the software renderer's `set_plan` is called only by tests. The board recomputes each material's shading tier from the render profile alone, and the result can differ from what the check reported. For example, with the C6 board the check plans a material that asks for per-pixel shading at Gouraud, but the board draws it flat, because the renderer's tier is the board's default, flat. Today the plan only decides which project shaders are compiled into the image.
-- **`max_resolution` only affects the capability check.** The panel's real size comes from the project's panel driver, and nothing on the board reads `max_resolution`.
+- **`max_resolution` only affects the capability check.** The display's real size comes from the project's display driver, and nothing on the board reads `max_resolution`.
 - **`--print-command` shows only the last command, and its browser line is wrong.** It leaves out the folder, the environment and the steps before cargo; [Which cargo commands run underneath?](#which-cargo-commands-run-underneath) has the full sequences. For a browser build it prints the generator's command and a wrong `wasm-pack` line: `wasm-pack build --release <output folder>`, which names the output folder as the crate and leaves out `--target web` and `--out-dir`.
 
 ## Where is this in the code?
@@ -387,7 +387,7 @@ A shipping build does not read the setting. `build.py` builds C# in `Release` un
 - `modules/extensions/rendering/pill_software_renderer/modules/runtime/core/src/settings.rs` - the renderer's own settings, which every board file and project writes.
 - `modules/extensions/rendering/pill_software_renderer/modules/runtime/shader_translator/src/check.rs` and `src/main.rs` - `pill_shader_check`: the scan of the project and the command.
 - `modules/hosting/pill_player/src/static_project.rs` - `StaticRenderProfile`, how the bundle carries the render profile.
-- `modules/hosting/pill_player/src/panel_rendering.rs` - applying the render profile when the renderer attaches to the panel.
+- `modules/hosting/pill_player/src/display_rendering.rs` - applying the render profile when the renderer attaches to the display.
 - `examples/cube_esp32/` - a project with one build per board, and the steps to set up ESP-IDF and flash a board.
 - [Build configurations (user guide)](../../user_guide/advanced/build_configurations.md) - how to pick and run a build configuration.
 - [Project settings inside the engine](project_settings.md) - build targets, the settings resolution and the values a shipped build bakes.

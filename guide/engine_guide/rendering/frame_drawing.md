@@ -198,7 +198,7 @@ These rules are what a pass chain means. Both renderers follow them, so a chain 
 | Which fullscreen shaders run?             | any shader the asset store holds                                             | only shaders it has generated code for; any other fullscreen pass is skipped |
 | Which pass kinds run?                     | all three                                                                    | those the render profile allows                                           |
 | Draw order after the chain                | overlay, then UI                                                             | UI, then debug lines and labels                                            |
-| How many surfaces                         | as many as the frontend attaches                                             | one: the panel                                                            |
+| How many surfaces                         | as many as the frontend attaches                                             | one: the display                                                            |
 
 [The GPU renderer](renderer.md#which-instances-does-a-geometry-pass-draw) and [The software renderer](software_renderer.md) explain their halves.
 

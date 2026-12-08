@@ -191,7 +191,7 @@ Three reasons, from the most to the least strict:
 
 1. **One link unit cannot hold two copies of egui.** A renderer module is built separately from your project. If both linked egui, the renderer's DLL could end up with a second copy of egui built in a different way, which Windows cannot link together. Plain draw data needs no egui at all.
 2. **The renderer reloads on its own.** Edit the renderer, and it is rebuilt and swapped while your UI keeps running. If the renderer held egui state, a renderer reload would lose it.
-3. **Any producer can feed it.** A renderer draws a `DrawList`, not "an egui UI". Anything that can fill a `DrawList` can put UI on screen. The GPU renderer's own debug labels are a `DrawList` too, and so is the panel of the software renderer's `embedded_panel` example, which publishes two quads into the slot by hand without egui.
+3. **Any producer can feed it.** A renderer draws a `DrawList`, not "an egui UI". Anything that can fill a `DrawList` can put UI on screen. The GPU renderer's own debug labels are a `DrawList` too, and so is the UI panel of the software renderer's `embedded_display` example, which publishes two quads into the slot by hand without egui.
 
 The project and the renderer never name each other. They meet in the `UiFrameSlot` resource, which both reach by its fixed shared name (see [Why rendering is split into crates and renderers](renderers_split.md#what-must-the-render-frame-never-hold)).
 
@@ -257,13 +257,13 @@ Both renderers paint the same `UiFrame`, last, over the scene and the overlay of
 | -------------------- | ------------------------------------------------------------------- | ------------------------------------------------------------------------- |
 | Keeping textures     | uploads a texture when its revision changes                         | keeps each texture as the producer's shared image, replaced when its revision changes |
 | Clipping             | each clip rectangle becomes a GPU scissor rectangle                 | a reused clip stack; each triangle is filled only inside the current clip |
-| Size                 | logical pixels times the list's scale factor                        | mapped onto the panel by `scale_factor * panel_width / window_width`      |
+| Size                 | logical pixels times the list's scale factor                        | mapped onto the display by `scale_factor * display_width / window_width`  |
 | Drawing              | one call per surface; debug labels are drawn as one more list       | textured, vertex-coloured triangles blended into the framebuffer          |
 | Order with debug lines | the overlay's lines first, then labels and the UI                 | the UI first, then the debug lines and labels over it                     |
 
-**Why does the software renderer scale the layout?** So a UI laid out for a window keeps its shape on a 240-pixel panel, only smaller. A project builds its UI once, and either renderer shows it.
+**Why does the software renderer scale the layout?** So a UI laid out for a window keeps its shape on a 240-pixel display, only smaller. A project builds its UI once, and either renderer shows it.
 
-**Why does the software renderer draw debug lines over the UI?** On a small panel, a UI window can cover most of the screen. Drawing debug lines and labels last keeps them readable.
+**Why does the software renderer draw debug lines over the UI?** On a small display, a UI window can cover most of the screen. Drawing debug lines and labels last keeps them readable.
 
 ---
 
@@ -498,7 +498,7 @@ The project's UI and the renderers log under `engine::ui`. The theme lines are u
 | The editor's shell module and its tabs       | `modules/editor/pill_editor_shell/src/shell/`                                            |
 | The editor's overlay and child windows       | `modules/editor/pill_editor/src/overlay.rs`, `runner/windows.rs`                         |
 | A working example                            | `examples/pills/pills_rust/src/ui.rs`, `camera.rs`, `game.rs`, `res/ui/accent.theme`     |
-| A UI without egui                            | `modules/extensions/rendering/pill_software_renderer/examples/embedded_panel/src/lib.rs` |
+| A UI without egui                            | `modules/extensions/rendering/pill_software_renderer/examples/embedded_display/src/lib.rs` |
 
 ## Where to read next
 

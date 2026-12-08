@@ -14,10 +14,10 @@ Pill has five frontends: `pill_standalone` for the desktop, `pill_web` for the b
 | `pill_web`        | Browser               | Shipping only (no hot reload) | A canvas on the page       |
 | `pill_web_editor` | Browser               | Shipping only (no hot reload) | Two stacked canvases       |
 | `pill_editor`     | Desktop               | Development only              | The editor's own windows   |
-| `pill_embedded`   | Microcontroller board | Shipping only (no hot reload) | A board panel, or headless |
+| `pill_embedded`   | Microcontroller board | Shipping only (no hot reload) | A board display, or headless |
 
 ```
-        frontend  (window or panel, events, main loop)
+        frontend  (window or display, events, main loop)
             │
             │  every update: "run one update", and any input
             ▼
@@ -90,12 +90,12 @@ The browser editor is its own frontend crate, `pill_web_editor`, the counterpart
 
 It differs from the desktop in what a board does not have:
 
-- **No window.** The renderer is attached to the panel the project registered, without a window. The software renderer draws each update and hands the finished frame to that panel. A project that registers no panel runs headless.
+- **No window.** The renderer is attached to the display the project registered, without a window. The software renderer draws each update and hands the finished frame to that display. A project that registers no display runs headless.
 - **No input.** The frontend hands the player no input events. A project that needs a button reads it itself.
 - **No development mode.** There is no hot reload, no hot patch and no editor, so the image only ever runs shipping code.
 - **Its own main loop.** After each update, the loop sleeps for what is left of a 60 frames per second budget. It always sleeps at least one FreeRTOS tick, even when an update ran over budget, so the idle task gets to run and reset the watchdog.
 
-The shared run in `src/lib.rs` does the start-up, the check that the image declared components and systems, the panel attach (when the `rendering` feature is on) and the frame loop. Each SDK adds one binary that supplies what only that SDK knows: the entry point, the worker pool, the frame pacing, and the free heap and float cost measurements. A failed update is logged and the loop continues. A failed start prints its report once and then sleeps forever, because returning from `main` would restart the board.
+The shared run in `src/lib.rs` does the start-up, the check that the image declared components and systems, the display attach (when the `rendering` feature is on) and the frame loop. Each SDK adds one binary that supplies what only that SDK knows: the entry point, the worker pool, the frame pacing, and the free heap and float cost measurements. A failed update is logged and the loop continues. A failed start prints its report once and then sleeps forever, because returning from `main` would restart the board.
 
 The crate is its own Cargo workspace, outside the host workspace, because its only code needs an embedded SDK and no host build may resolve one. For the full description, see [Embedded builds](../../configurations/targets/embedded_target.md).
 
@@ -158,7 +158,7 @@ Shipping mode is covered in [Build configurations](../../configurations/build_co
 - `modules/frontends/pill_standalone/src/posture.rs`: a mode's implementation in code (its **posture**), and the one file that picks the driver.
 - `modules/frontends/pill_standalone/src/headless_standalone.rs` and `windowed_standalone.rs`: the headless and the windowed main loop; a build compiles one of them.
 - `modules/frontends/pill_web/src/lib.rs`: the browser frontend.
-- `modules/frontends/pill_embedded/src/lib.rs`: the shared embedded run: start-up, panel attach and the frame loop.
+- `modules/frontends/pill_embedded/src/lib.rs`: the shared embedded run: start-up, display attach and the frame loop.
 - `modules/frontends/pill_embedded/src/bin/espidf_target.rs`: the ESP-IDF entry point, worker pool, frame pacing and heap probe.
 - `modules/frontends/pill_embedded/res/board_configs/`: one folder per supported board.
 - `modules/frontends/pill_input/`: input translation and gamepads.

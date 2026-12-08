@@ -344,7 +344,7 @@ pages:
       - modules/hosting/pill_development_host/src/build_runner.rs
       - modules/hosting/pill_development_host/src/config.rs
       - modules/hosting/pill_development_host/src/project_settings.rs
-      - modules/hosting/pill_player/src/panel_rendering.rs
+      - modules/hosting/pill_player/src/display_rendering.rs
       - modules/hosting/pill_player/src/settings.rs
       - modules/hosting/pill_player/src/static_project.rs
       - modules/hosting/pill_settings/src/resolve.rs
@@ -457,13 +457,13 @@ pages:
       - modules/frontends/pill_embedded/res/board_configs
       - modules/hosting/pill_development_host/src/config.rs
       - modules/hosting/pill_development_host/src/renderer_module.rs
-      - modules/hosting/pill_player/src/panel_rendering.rs
+      - modules/hosting/pill_player/src/display_rendering.rs
       - modules/hosting/pill_player/src/rendering.rs
       - modules/hosting/pill_settings/src/resolve.rs
       - modules/rendering/pill_renderer_api/src/api.rs
       - modules/rendering/pill_renderer_api/src/frame.rs
       - modules/rendering/pill_renderer_api/src/lights.rs
-      - modules/rendering/pill_renderer_api/src/panel_output.rs
+      - modules/rendering/pill_renderer_api/src/display_output.rs
     verified_at: null
   engine_guide/rendering/rendering_overview.md:
     covers:
@@ -490,9 +490,9 @@ pages:
     covers:
       - modules/extensions/rendering/pill_software_renderer/modules
       - modules/frontends/pill_embedded/res/board_configs
-      - modules/hosting/pill_player/src/panel_blit.rs
-      - modules/hosting/pill_player/src/panel_rendering.rs
-      - modules/rendering/pill_renderer_api/src/panel_output.rs
+      - modules/hosting/pill_player/src/frame_blit.rs
+      - modules/hosting/pill_player/src/display_rendering.rs
+      - modules/rendering/pill_renderer_api/src/display_output.rs
     verified_at: null
   engine_guide/rendering/surfaces_and_overlays.md:
     covers:
@@ -523,7 +523,7 @@ pages:
       - modules/editor/pill_editor_shell/src/shell
       - modules/extensions/rendering/pill_renderer/modules/runtime/src/frame.rs
       - modules/extensions/rendering/pill_renderer/modules/runtime/src/ui/renderer.rs
-      - modules/extensions/rendering/pill_software_renderer/examples/embedded_panel/src/lib.rs
+      - modules/extensions/rendering/pill_software_renderer/examples/embedded_display/src/lib.rs
       - modules/extensions/rendering/pill_software_renderer/modules/runtime/core/src/frame.rs
       - modules/extensions/rendering/pill_software_renderer/modules/runtime/core/src/ui.rs
       - modules/rendering/pill_ui_frame/src
@@ -544,10 +544,10 @@ pages:
       - examples/cube_esp32
       - modules/forks/inventory
       - modules/frontends/pill_embedded
-      - modules/hosting/pill_player/src/panel_blit.rs
-      - modules/hosting/pill_player/src/panel_rendering.rs
+      - modules/hosting/pill_player/src/frame_blit.rs
+      - modules/hosting/pill_player/src/display_rendering.rs
       - modules/hosting/pill_settings/src/resolve.rs
-      - modules/rendering/pill_renderer_api/src/panel_output.rs
+      - modules/rendering/pill_renderer_api/src/display_output.rs
     verified_at: null
   engine_guide/configurations/targets/standalone_target.md:
     covers:
@@ -561,7 +561,7 @@ pages:
       - modules/Cargo.toml
       - modules/frontends/build_support/stage_std_dylib.rs
       - modules/frontends/pill_standalone
-      - modules/hosting/pill_player/src/panel_blit.rs
+      - modules/hosting/pill_player/src/frame_blit.rs
       - modules/hosting/pill_player/src/static_project.rs
     verified_at: null
   engine_guide/configurations/targets/web_target.md:

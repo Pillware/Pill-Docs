@@ -314,7 +314,7 @@ A build target adds its values on top of the rest of the file. A build of `embed
 
 Development runs ignore `build_target_overrides:`. They use the main part of the file, and the host's log lists the targets it skipped.
 
-> **Example:** `examples/cube_esp32/cube_esp32_rust` draws the same cube on several boards. Each of its build targets names a board under `device.board`, and sets the size of the panel wired to it. `--build-target embedded.c6` builds for the ESP32-C6 DevKit, and `--build-target embedded.s3_psram` builds for the XIAO ESP32-S3 with PSRAM.
+> **Example:** `examples/cube_esp32/cube_esp32_rust` draws the same cube on several boards. Each of its build targets names a board under `device.board`, and sets the size of the display wired to it. `--build-target embedded.c6` builds for the ESP32-C6 DevKit, and `--build-target embedded.s3_psram` builds for the XIAO ESP32-S3 with PSRAM.
 
 Some rules apply to build targets:
 

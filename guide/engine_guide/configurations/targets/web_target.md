@@ -155,7 +155,7 @@ A `device:` block under `web` is refused when the file is read, because a browse
 | The bundle, the app crate, its Cargo profile and `wasm-opt` flags | `devops/tools/generate_shipping_bundle.py`         |
 | The page and the browser editor's page                        | `devops/tools/web/index.html`, `devops/tools/web/editor.html` |
 | The browser frontend                                          | `modules/frontends/pill_web/src/lib.rs`               |
-| How the software renderer's frames reach the canvas           | `modules/frontends/pill_web/src/panel_canvas.rs`      |
+| How the software renderer's frames reach the canvas           | `modules/frontends/pill_web/src/canvas_presenter.rs`      |
 | The browser editor frontend                                   | `modules/editor/pill_web_editor/`                     |
 | The size report                                               | `devops/tools/wasm_size_report.py`                    |
 | The CI size gate                                              | `.github/workflows/ci.yml`, job `web-size`            |

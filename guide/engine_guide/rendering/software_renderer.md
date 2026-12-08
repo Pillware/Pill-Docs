@@ -2,7 +2,7 @@
 
 ## Summary
 
-The software renderer, `pill_software_renderer`, draws the render frame on the processor, one triangle at a time, into an **RGB565 framebuffer** at the panel's resolution. It links no graphics library and no windowing library, so it runs on a board with no GPU, such as an ESP32 driving a small panel.
+The software renderer, `pill_software_renderer`, draws the render frame on the processor, one triangle at a time, into an **RGB565 framebuffer** at the display's resolution. It links no graphics library and no windowing library, so it runs on a board with no GPU, such as an ESP32 driving a small display.
 
 It reads the same render frame as the GPU renderer and fills it with the same shared code, so the same project draws on both. What changes is how much it can afford. A board's **render profile** decides which shading tiers, which kinds of pass and how much memory the renderer may use. On the desktop, the same renderer runs as a preview of the board, with its frame enlarged into a window.
 
@@ -13,9 +13,9 @@ This page assumes you have read [How each update is drawn](frame_drawing.md). [W
 ```text
   render(frame, assets)
         │
-  1. nothing to draw? ──────────── minimized, or no camera for the panel: Skipped
+  1. nothing to draw? ──────────── minimized, or no camera for the display: Skipped
   2. pick the framebuffer ──────── with double buffering, the one not being sent
-  3. the camera's matrices ─────── at the panel's aspect ratio, not the window's
+  3. the camera's matrices ─────── at the display's aspect ratio, not the window's
   4. size the offscreen targets ── only those the render profile has memory for
   5. clear, then run the chain
         │   geometry pass ──────── every instance, rasterized and depth-tested
@@ -24,8 +24,8 @@ This page assumes you have read [How each update is drawn](frame_drawing.md). [W
   6. the UI, then debug lines and labels
         │
         ▼
-  RGB565 framebuffer ──► panel_frame ──► a window (desktop preview)
-                                     └─► the project's panel output (board)
+  RGB565 framebuffer ──► display_frame ──► a window (desktop preview)
+                                     └─► the project's display output (board)
 ```
 
 ## Why does a second renderer exist?
@@ -144,7 +144,7 @@ As packed RGB565 copies, converted once per content version, not once per update
 - **Filtering.** Nearest-neighbour at the base level, or bilinear at a level of the mip chain, as the profile's `filtering` allows.
 - **Mip chains.** Built once per content version, only when the profile asks for them, and only for textures in RAM. A chain is a third of the base picture again, and a texture on flash is sampled at its base level.
 - **Only colour and normal textures** are converted. An environment texture holds half-float texels and is never a material's colour map.
-- **sRGB.** Texels are stored sRGB-encoded, as the file and the panel both are. Sampling decodes them to linear light for lighting, and writing the panel encodes them again.
+- **sRGB.** Texels are stored sRGB-encoded, as the file and the display both are. Sampling decodes them to linear light for lighting, and writing the display encodes them again.
 
 The cache is keyed by asset key, which includes the asset's generation, so a slot reused for a new texture never reads the old texels. `invalidate_assets` only empties this cache: meshes are read from the asset store every update, so nothing else needs to be forgotten.
 
@@ -158,29 +158,29 @@ Yes, within what the render profile allows. The software renderer installs no pi
 | `Fullscreen` | runs the pass's shader once per pixel of its target, if the shader has generated code. Any other fullscreen pass is reported once and skipped, so post-processing shaders such as bloom do not run yet. |
 | `Skybox`     | draws the sky per pixel where the profile's `skybox` allows it; otherwise wipes the target to a clear colour (`skybox_to_clear_colour`). |
 
-**Offscreen targets** hold `RGBA8` or `RGBA16F` pixels, sized from the panel and the scale of the pass that names them, in the format the profile allows. A profile with no offscreen memory allocates none, and the pass that wanted one is reported once instead of failing the update.
+**Offscreen targets** hold `RGBA8` or `RGBA16F` pixels, sized from the display and the scale of the pass that names them, in the format the profile allows. A profile with no offscreen memory allocates none, and the pass that wanted one is reported once instead of failing the update.
 
 ## How do the pixels reach a screen?
 
-Through `PillRenderer::panel_frame`, which returns the finished pixels: packed RGB565, row-major from the top-left, borrowed from the renderer's own buffer, so showing them copies nothing. Where they go next depends on the frontend.
+Through `PillRenderer::display_frame`, which returns the finished pixels: packed RGB565, row-major from the top-left, borrowed from the renderer's own buffer, so showing them copies nothing. Where they go next depends on the frontend.
 
-**On the desktop**, the player's panel blit widens each pixel to 32-bit colour and stretches the picture over the window, so a 240x240 frame appears as a sharp enlargement. It calls Windows' GDI `StretchDIBits` directly rather than through a crate.
+**On the desktop**, the player's display blit widens each pixel to 32-bit colour and stretches the picture over the window, so a 240x240 frame appears as a sharp enlargement. It calls Windows' GDI `StretchDIBits` directly rather than through a crate.
 
 **Why no graphics crate for the blit?** A windowing or graphics crate added to a renderer, or anywhere in the host's dependency graph, changes the dependencies every module build resolves. The engine's shared DLLs would then differ between the host and the modules, and a module could no longer load. On a platform with no blit, the frames are still drawn and logged, but the window stays blank.
 
-**On a board**, there is no window. The project inserts a `PanelOutputSlot` resource holding its own panel driver, and the player hands each finished frame to it. The project owns the output because it chose the display and wired it, so the player names no display, no bus and no SDK. The output declares what differs from one display to the next:
+**On a board**, there is no window. The project inserts a `DisplayOutputSlot` resource holding its own display driver, and the player hands each finished frame to it. The project owns the output because it chose the display and wired it, so the player names no display, no bus and no SDK. The output declares what differs from one display to the next:
 
-- **The byte order** its panel reads a pixel in. The ST7789 reads the high byte first, while the ESP32 stores a `u16` low byte first. The renderer stores its pixels in the panel's order, so the driver sends the frame's memory as it is, by DMA, without swapping every pixel.
+- **The byte order** its display reads a pixel in. The ST7789 reads the high byte first, while the ESP32 stores a `u16` low byte first. The renderer stores its pixels in the display's order, so the driver sends the frame's memory as it is, by DMA, without swapping every pixel.
 - **Whether a frame is still being sent** when `begin_present` returns. An output that can send by DMA starts the transfer and returns, and the player waits in `finish_present` only when the renderer is about to draw into the same pixels again.
-- **Whether a frame can go out in bands** (`strip_rows`). A panel that can set its row window takes the frame one band at a time, so it reads one band while the processor copies the next.
+- **Whether a frame can go out in bands** (`strip_rows`). A display that can set its row window takes the frame one band at a time, so it reads one band while the processor copies the next.
 
-With **double buffering**, the renderer alternates between two framebuffers, so the frame it hands out is never the one the panel is still reading. The render profile's `double_buffering` decides whether a second buffer exists, and where: see [How does the software renderer use the render profile?](renderers_split.md#how-does-the-software-renderer-use-the-render-profile).
+With **double buffering**, the renderer alternates between two framebuffers, so the frame it hands out is never the one the display is still reading. The render profile's `double_buffering` decides whether a second buffer exists, and where: see [How does the software renderer use the render profile?](renderers_split.md#how-does-the-software-renderer-use-the-render-profile).
 
-### How large is the panel?
+### How large is the display?
 
-On a board, the panel is the size of the `PanelOutputSlot` the project registered. On the desktop, it defaults to 240x240, the ST7789 panel the first board build targets. `PILL_PANEL_WIDTH` and `PILL_PANEL_HEIGHT` change it. A value that is not a positive whole number is ignored, so a typo leaves the default panel rather than a buffer with no pixels.
+On a board, the display is the size of the `DisplayOutputSlot` the project registered. On the desktop, it defaults to 240x240, the ST7789 display the first board build targets. `PILL_DISPLAY_WIDTH` and `PILL_DISPLAY_HEIGHT` change it. A value that is not a positive whole number is ignored, so a typo leaves the default display rather than a buffer with no pixels.
 
-The window's size never changes the panel. Resizing the window only stretches the same frame, which is what a preview needs: the picture looks the same on the panel and in a 960x960 window.
+The window's size never changes the display. Resizing the window only stretches the same frame, which is what a preview needs: the picture looks the same on the display and in a 960x960 window.
 
 ## How much memory does it use?
 
@@ -202,27 +202,27 @@ The renderer fills the same `RenderMetrics` as the GPU renderer, plus counters a
 - **`triangles`**: the triangles the rasterizer took in.
 - **`pixels_visited`**, **`pixels_covered`**, **`pixels_written`**: the pixels the pixel loop looked at, the ones inside a triangle, and the ones that passed the depth test. With exact spans, visited equals covered; a gap between them is wasted work.
 
-On a board, the player adds its own sections around the draw: waiting for the panel, the draw, and handing the frame over. On a board those three set the frame rate.
+On a board, the player adds its own sections around the draw: waiting for the display, the draw, and handing the frame over. On a board those three set the frame rate.
 
 To run the renderer's own example project on the desktop, from the repository root:
 
 ```powershell
-$env:PILL_PANEL_WIDTH = "240"
-$env:PILL_PANEL_HEIGHT = "280"
-python devops/tools/pill.py run modules/extensions/rendering/pill_software_renderer/examples/embedded_panel
+$env:PILL_DISPLAY_WIDTH = "240"
+$env:PILL_DISPLAY_HEIGHT = "280"
+python devops/tools/pill.py run modules/extensions/rendering/pill_software_renderer/examples/embedded_display
 ```
 ```cmd
-set PILL_PANEL_WIDTH=240
-set PILL_PANEL_HEIGHT=280
-python devops/tools/pill.py run modules/extensions/rendering/pill_software_renderer/examples/embedded_panel
+set PILL_DISPLAY_WIDTH=240
+set PILL_DISPLAY_HEIGHT=280
+python devops/tools/pill.py run modules/extensions/rendering/pill_software_renderer/examples/embedded_display
 ```
 ```bash
-export PILL_PANEL_WIDTH="240"
-export PILL_PANEL_HEIGHT="280"
-python devops/tools/pill.py run modules/extensions/rendering/pill_software_renderer/examples/embedded_panel
+export PILL_DISPLAY_WIDTH="240"
+export PILL_DISPLAY_HEIGHT="280"
+python devops/tools/pill.py run modules/extensions/rendering/pill_software_renderer/examples/embedded_display
 ```
 
-`embedded_panel` is a complete project, a textured quad, a light, a UI panel and debug lines, that enables `pill_rendering` and `pill_software_renderer` and nothing else.
+`embedded_display` is a complete project, a textured quad, a light, a UI panel and debug lines, that enables `pill_rendering` and `pill_software_renderer` and nothing else.
 
 ## Where does each part live?
 
@@ -231,7 +231,7 @@ All paths below are inside `modules/extensions/rendering/pill_software_renderer/
 | What                                                   | Where                                                                                   |
 | ------------------------------------------------------ | --------------------------------------------------------------------------------------- |
 | The crate root and its memory notes                    | `runtime/core/src/pill_software_renderer.rs`                                            |
-| The `PillRenderer` implementation and the panel size   | `runtime/core/src/renderer.rs`                                                          |
+| The `PillRenderer` implementation and the display size   | `runtime/core/src/renderer.rs`                                                          |
 | The `rendering` system                                 | `runtime/core/src/frame.rs`                                                             |
 | The rasterizer and the flat tier                       | `runtime/core/src/rasterizer.rs`                                                        |
 | The Gouraud and per-pixel tiers                        | `runtime/core/src/shaded.rs`                                                            |
@@ -247,13 +247,13 @@ All paths below are inside `modules/extensions/rendering/pill_software_renderer/
 | The built-in shaders as Rust                           | `runtime/shader_generated/generated/`                                                   |
 | The translator and `pill_shader_check`                 | `runtime/shader_translator/src/`                                                        |
 | The interpreter                                        | `runtime/dev_interpreter/src/`                                                          |
-| The desktop blit                                       | `modules/hosting/pill_player/src/panel_blit.rs`                                         |
-| Drawing for a board's panel                            | `modules/hosting/pill_player/src/panel_rendering.rs`                                    |
-| The panel output a project registers                   | `modules/rendering/pill_renderer_api/src/panel_output.rs`                               |
+| The desktop blit                                       | `modules/hosting/pill_player/src/frame_blit.rs`                                         |
+| Drawing for a board's display                            | `modules/hosting/pill_player/src/display_rendering.rs`                                    |
+| The display output a project registers                   | `modules/rendering/pill_renderer_api/src/display_output.rs`                               |
 | Each board's render profile                            | `modules/frontends/pill_embedded/res/board_configs/<board>/pill_software_renderer.yaml` |
 
 ## Where to read next
 
 - [Why rendering is split into crates and renderers](renderers_split.md#what-is-a-render-profile): render profiles and the capability check.
-- [Embedded builds](../configurations/targets/embedded_target.md): how an embedded build is made, and how a frame reaches the panel.
+- [Embedded builds](../configurations/targets/embedded_target.md): how an embedded build is made, and how a frame reaches the display.
 - [Rendering resources](rendering_resources.md): materials, slots and shaders from the data side.

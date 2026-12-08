@@ -155,11 +155,11 @@ Every request is answered. A request the renderer cannot draw is answered at onc
 
 ## Which of this does the software renderer draw?
 
-Part of it. The software renderer draws one surface, the panel, so the editor views and their chrome do not apply to it.
+Part of it. The software renderer draws one surface, the display, so the editor views and their chrome do not apply to it.
 
 | Feature                              | GPU renderer | Software renderer |
 | ------------------------------------ | ------------ | ----------------- |
-| several surfaces                     | yes          | no: one panel     |
+| several surfaces                     | yes          | no: one display     |
 | appended passes                      | yes          | yes, as passes of the chain |
 | debug lines and labels               | yes          | yes, in the same three depth looks |
 | selection outlines, grid, gizmo shapes, scene icons | yes | no            |

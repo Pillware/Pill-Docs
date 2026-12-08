@@ -2,7 +2,7 @@
 
 ## Summary
 
-An **embedded build** turns a project into an image for a microcontroller board, such as an ESP32-C6, which you then flash onto the board. On the board, the image runs the project through the embedded frontend, `pill_embedded`, on top of Espressif's ESP-IDF SDK, and the software renderer draws each update on the small panel the project wired to the board.
+An **embedded build** turns a project into an image for a microcontroller board, such as an ESP32-C6, which you then flash onto the board. On the board, the image runs the project through the embedded frontend, `pill_embedded`, on top of Espressif's ESP-IDF SDK, and the software renderer draws each update on the small display the project wired to the board.
 
 `pill.py build <project> --build-target embedded.<name>` makes one. The build target names the board, and the board's folder in the engine supplies everything that differs between boards: the target triple, the chip, the SDK settings, the flash layout and the render profile.
 
@@ -24,7 +24,7 @@ This page covers how an embedded build is made, what runs on the board, and what
                                         │
                                         │ espflash, by hand
                                         ▼
- on the board:  ESP-IDF ─► pill_embedded ─► the player ─► the software renderer ─► the project's panel
+ on the board:  ESP-IDF ─► pill_embedded ─► the player ─► the software renderer ─► the project's display
 ```
 
 | Property               | Embedded build                                                                    |
@@ -46,7 +46,7 @@ Because almost everything a desktop build takes for granted is missing on a boar
 
 | A desktop has                         | An ESP32 board has                                                                          | So an embedded build                                                           |
 | ------------------------------------- | ------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
-| an operating system with windows      | FreeRTOS inside ESP-IDF, and a panel the project wires up                                   | draws through a panel output the project registers, with no window             |
+| an operating system with windows      | FreeRTOS inside ESP-IDF, and a display the project wires up                                   | draws through a display output the project registers, with no window             |
 | a GPU                                 | no graphics hardware                                                                        | links the software renderer, which draws on the processor                       |
 | gigabytes of memory                   | a few hundred kilobytes of RAM, plus PSRAM on some boards                                   | follows a render profile that caps what the renderer may allocate              |
 | a floating point unit                 | none on the ESP32-C6: each float operation is a call into a software routine               | shades cheaply by default, and logs what one float operation costs             |
@@ -57,18 +57,18 @@ The build is still a shipping-mode build: it uses the same settings resolver, th
 
 ## What does a project need to run on a board?
 
-Four things. The first two are settings; the last two are code only the project can write, because only the project knows which panel it uses and how it is wired.
+Four things. The first two are settings; the last two are code only the project can write, because only the project knows which display it uses and how it is wired.
 
 1. **The software renderer.** The project enables `pill_rendering` and `pill_software_renderer` under `modules:`. An embedded build that links a renderer not written for the board stops before cargo runs; see [Which renderer may a board use?](../../rendering/renderers_split.md#which-renderer-may-a-board-use).
 2. **A build target that names the board**, under `build_target_overrides.embedded`, either in the target itself or in the frontend's `general` overlay. The target can also change the renderer's choices for that board, such as `default_tier` or `max_resolution`.
-3. **A panel driver.** A type that implements `PanelOutput` from the renderer contract and sends finished frames to the panel. The project inserts it into the world as a `PanelOutputSlot` resource from its `init`. Without one, the image runs headless.
-4. **The panel's wiring per board**, when the project supports several boards. The build tells the project's `build.rs` which board it builds for, through `PILL_EMBEDDED_BOARD`.
+3. **A display driver.** A type that implements `DisplayOutput` from the renderer contract and sends finished frames to the display. The project inserts it into the world as a `DisplayOutputSlot` resource from its `init`. Without one, the image runs headless.
+4. **The display's wiring per board**, when the project supports several boards. The build tells the project's `build.rs` which board it builds for, through `PILL_EMBEDDED_BOARD`.
 
-> **Example:** `examples/cube_esp32/cube_esp32_rust` draws a spinning cube on an ST7789 panel over SPI.
+> **Example:** `examples/cube_esp32/cube_esp32_rust` draws a spinning cube on an ST7789 display over SPI.
 >
-> - `project_settings.yaml` enables the two rendering modules and declares one build target per board: `c6`, `c6_xiao`, `s3`, `s3_psram` and a few variants. Each target names its board with `device.board` and raises `max_resolution` to the panel's 240x280.
-> - `src/st7789_display_driver.rs` implements `PanelOutput` for the panel. It is compiled only when the project's `rendering` feature is on and the target is ESP-IDF.
-> - `src/lib.rs` builds the scene in its `init`, then starts the panel and inserts `PanelOutputSlot::new(display)`.
+> - `project_settings.yaml` enables the two rendering modules and declares one build target per board: `c6`, `c6_xiao`, `s3`, `s3_psram` and a few variants. Each target names its board with `device.board` and raises `max_resolution` to the display's 240x280.
+> - `src/st7789_display_driver.rs` implements `DisplayOutput` for the display. It is compiled only when the project's `rendering` feature is on and the target is ESP-IDF.
+> - `src/lib.rs` builds the scene in its `init`, then starts the display and inserts `DisplayOutputSlot::new(display)`.
 > - `build.rs` turns `PILL_EMBEDDED_BOARD` into a `cfg` value such as `board_xiao_c6`, which selects that board's pins and SPI clock in the driver. A board the project has no wiring for stops the build.
 
 ```yaml
@@ -119,10 +119,10 @@ Cargo reads profiles and patches only from a workspace's root, so the crate's ma
 
 Because without it the image draws nothing. On an embedded build the flag turns on two features with the same name:
 
-- **`pill_embedded`'s `rendering` feature**, which attaches the linked renderer to the panel the project registered and hands it every finished frame.
-- **The project's own `rendering` feature**, when it declares one. In `cube_esp32_rust` it builds the scene and the panel driver.
+- **`pill_embedded`'s `rendering` feature**, which attaches the linked renderer to the display the project registered and hands it every finished frame.
+- **The project's own `rendering` feature**, when it declares one. In `cube_esp32_rust` it builds the scene and the display driver.
 
-The flag also makes the bundle link the renderer. Without it, the image runs the project's systems and logs, but links no renderer and opens no panel.
+The flag also makes the bundle link the renderer. Without it, the image runs the project's systems and logs, but links no renderer and opens no display.
 
 ## How are a board's settings chosen?
 
@@ -156,7 +156,7 @@ The shared settings exist for reasons that apply to every board:
 - **A 1 ms FreeRTOS tick** instead of 10 ms, so the frame pacing's sleeps are accurate to a millisecond rather than to ten.
 - **The console UART at 921600 baud** on the DevKitC-1, because a console write waits for its bytes to leave the UART, and at 115200 a frame breakdown block stalled the main loop for about 100 ms.
 
-The XIAO boards move the console to USB-Serial-JTAG, because the cube example wires their panels to UART0's pins, and every log byte would otherwise reach the panel.
+The XIAO boards move the console to USB-Serial-JTAG, because the cube example wires their displays to UART0's pins, and every log byte would otherwise reach the display.
 
 The build writes the combined settings to `pill-sdkconfig.defaults` in cargo's output folder, adds the absolute path of the board's partition CSV, and passes the file to `esp-idf-sys` as `ESP_IDF_SDKCONFIG_DEFAULTS`. When the file changes, the build also deletes the `sdkconfig` an earlier build generated. `esp-idf-sys` would otherwise read that old `sdkconfig` last, on purpose so that a `menuconfig` edit survives, and the previous board's flash size and layout would keep winning.
 
@@ -176,7 +176,7 @@ Add a folder under `board_configs/` with the four files, then name it in a build
 2. **`sdk_config`** with only what differs from the default board's settings, such as the flash size or the console port.
 3. **`memory_partitions_config.csv`** sized for the board's flash, with one factory app partition large enough for the image.
 4. **`pill_software_renderer.yaml`** with what the board's processor can draw and the budgets it allows. A budget nobody has measured stays empty (`null`), which is not the same as a budget of zero.
-5. **A build target** in the project with `device.board` naming the folder, and, for a project that drives a panel, an entry in its `build.rs` for the new board's wiring.
+5. **A build target** in the project with `device.board` naming the folder, and, for a project that drives a display, an entry in its `build.rs` for the new board's wiring.
 
 ## What runs on the board?
 
@@ -187,7 +187,7 @@ The image boots like any ESP-IDF application. ESP-IDF calls `app_main`, which `e
 3. **Measure one float operation.** It times 20,000 multiply-adds and logs `[embedded] float arithmetic` with the cost of one. On the ESP32-C6, which has no floating point unit, one takes about 680 ns. That number turns a draw time from the frame breakdown into a rough count of float operations.
 4. **Check that the image declared anything.** Components and systems register through constructors that run before `main`. If none ran, the run stops with a message instead of failing later with no hint of why.
 5. **Set the project up** from the bundle: the asset pack, every extension, the project, and the baked settings, exactly as a desktop build does.
-6. **Attach the renderer to the panel**, with `--features rendering`. The player reads the size and byte order from the project's `PanelOutputSlot` and builds the renderer with no window at that size. A project that registered no panel runs headless, and the log says so.
+6. **Attach the renderer to the display**, with `--features rendering`. The player reads the size and byte order from the project's `DisplayOutputSlot` and builds the renderer with no window at that size. A project that registered no display runs headless, and the log says so.
 7. **Run updates forever.** After each update the loop sleeps for whatever is left of a 60 frames per second budget, and every 300 updates it logs `embedded free heap low-water mark`, the smallest free heap seen so far.
 
 The frame pacing always sleeps at least one FreeRTOS tick, even when an update ran over its budget. That sleep is what lets FreeRTOS's idle task run, and the idle task is what resets the task watchdog. Without the sleep, the watchdog would restart the board after five seconds.
@@ -196,19 +196,19 @@ The frame pacing always sleeps at least one FreeRTOS tick, even when an update r
 
 A failed update is logged and the loop goes on: on a board there is nobody to return the error to, and the next update may succeed.
 
-## How does a frame reach the panel?
+## How does a frame reach the display?
 
-Through the panel output the project registered. Each update, the player's panel runtime does three things and times each one as a section of the frame breakdown:
+Through the display output the project registered. Each update, the player's display runtime does three things and times each one as a section of the frame breakdown:
 
 | Section               | What happens                                                                                       |
 | --------------------- | -------------------------------------------------------------------------------------------------- |
-| `panel transfer wait` | wait until the panel has finished reading the previous frame, if the renderer is about to draw over it |
-| `panel draw`          | the software renderer draws the render frame into its framebuffer                                  |
-| `panel hand-over`     | the finished pixels go to the project's `PanelOutput`                                              |
+| `display transfer wait` | wait until the display has finished reading the previous frame, if the renderer is about to draw over it |
+| `display draw`          | the software renderer draws the render frame into its framebuffer                                  |
+| `display hand-over`     | the finished pixels go to the project's `DisplayOutput`                                              |
 
-The panel output decides how the hand-over behaves. A driver that queues the transfer with DMA returns at once, and the next update runs while the panel still receives the frame; the wait at the start of the next draw covers whatever is left. With a second framebuffer, or a panel that takes the frame in bands, the wait is skipped. [How do the pixels reach a screen?](../../rendering/software_renderer.md#how-do-the-pixels-reach-a-screen) describes the byte order, the bands and the second framebuffer.
+The display output decides how the hand-over behaves. A driver that queues the transfer with DMA returns at once, and the next update runs while the display still receives the frame; the wait at the start of the next draw covers whatever is left. With a second framebuffer, or a display that takes the frame in bands, the wait is skipped. [How do the pixels reach a screen?](../../rendering/software_renderer.md#how-do-the-pixels-reach-a-screen) describes the byte order, the bands and the second framebuffer.
 
-The renderer's own sections, such as clearing and drawing the scene, are logged under `panel draw`. The loop adds a fourth section of its own, `pacing sleep`, because on a board the sleep is part of the frame time too.
+The renderer's own sections, such as clearing and drawing the scene, are logged under `display draw`. The loop adds a fourth section of its own, `pacing sleep`, because on a board the sleep is part of the frame time too.
 
 ## How do I flash the image and watch it run?
 
@@ -234,12 +234,12 @@ After ESP-IDF's boot log, these lines show that the image runs and draws:
 | Line                                         | What it says                                                                |
 | -------------------------------------------- | --------------------------------------------------------------------------- |
 | `[embedded] float arithmetic`                | the cost of one float multiply-add on this chip                             |
-| `[panel] renderer attached`                  | the renderer exists, at the panel's size and byte order                     |
-| `[panel] first frame presented`              | the first frame that drew something, with its draw and hand-over times      |
+| `[display] renderer attached`                  | the renderer exists, at the display's size and byte order                     |
+| `[display] first frame presented`              | the first frame that drew something, with its draw and hand-over times      |
 | `embedded free heap low-water mark`          | the smallest free heap since start-up, every 300 updates                    |
-| `[embedded] the project registered no panel output; running headless` | the build has `rendering`, but the project inserted no `PanelOutputSlot` |
+| `[embedded] the project registered no display output; running headless` | the build has `rendering`, but the project inserted no `DisplayOutputSlot` |
 
-With `engine.frame_breakdown: true`, the console also gets a block every few seconds with each section's and each system's share of the frame, and `[panel] draw stats` with the pixels the rasterizer visited, covered and wrote. [What if there is no Tracy at all?](../../other/profiling.md#what-if-there-is-no-tracy-at-all) describes the block.
+With `engine.frame_breakdown: true`, the console also gets a block every few seconds with each section's and each system's share of the frame, and `[display] draw stats` with the pixels the rasterizer visited, covered and wrote. [What if there is no Tracy at all?](../../other/profiling.md#what-if-there-is-no-tracy-at-all) describes the block.
 
 ## How does the size check work?
 
@@ -264,7 +264,7 @@ The `size` tool is `riscv32-esp-elf-size` or `xtensa-esp-elf-size`, found on `PA
 - **ESP-IDF 5.1.3.** The board settings and the embedded test suite are written for that release. A newer ESP-IDF needs a newer compiler than the one these settings were tested with.
 - **The ESP32-S3 needs a pinned toolchain.** The espup toolchains 1.94.0.0 to 1.95.0.0 cannot compile Xtensa code (`esp-rs/rust#275`), so S3 builds use 1.93.0.0. On that toolchain the `image` crate's JPEG code trips a second compiler bug, so `release-embedded` builds that one crate with `opt-level = 0`.
 - **The engine needs a patched `inventory`.** `inventory` registers components and systems through start-up constructors, and it marks them only for a fixed list of operating systems that does not include `espidf`. The repository's fork in `modules/forks/inventory` adds it, and a `.ctors` section for the Xtensa chips. Without the fork an image registers nothing.
-- **`max_resolution` only affects the capability check.** The panel's real size comes from the project's `PanelOutput`, and nothing on the board reads `max_resolution`.
+- **`max_resolution` only affects the capability check.** The display's real size comes from the project's `DisplayOutput`, and nothing on the board reads `max_resolution`.
 - **The board follows the render profile, not the resolved plan.** See [What does the capability check do?](../../rendering/renderers_split.md#what-does-the-capability-check-do).
 - **The `data` partition is unused.** Each board's layout reserves a data partition for project content, but nothing in Pill reads it yet.
 - **One embedded build at a time.** Cargo's output folder (`<drive>:\p`), the bundle and the baked settings are shared by every project.
@@ -277,19 +277,19 @@ The `size` tool is `riscv32-esp-elf-size` or `xtensa-esp-elf-size`, found on `PA
 ```powershell
 . "<esp-idf>/export.ps1"
 python devops/tools/pill.py build examples/cube_esp32/cube_esp32_rust --build-target embedded.c6                      # logs only
-python devops/tools/pill.py build examples/cube_esp32/cube_esp32_rust --build-target embedded.c6 --features rendering # draws on the panel
+python devops/tools/pill.py build examples/cube_esp32/cube_esp32_rust --build-target embedded.c6 --features rendering # draws on the display
 ```
 ```cmd
 call "<esp-idf>/export.bat"
 REM logs only
 python devops/tools/pill.py build examples/cube_esp32/cube_esp32_rust --build-target embedded.c6
-REM draws on the panel
+REM draws on the display
 python devops/tools/pill.py build examples/cube_esp32/cube_esp32_rust --build-target embedded.c6 --features rendering
 ```
 ```bash
 . "<esp-idf>/export.sh"
 python devops/tools/pill.py build examples/cube_esp32/cube_esp32_rust --build-target embedded.c6                      # logs only
-python devops/tools/pill.py build examples/cube_esp32/cube_esp32_rust --build-target embedded.c6 --features rendering # draws on the panel
+python devops/tools/pill.py build examples/cube_esp32/cube_esp32_rust --build-target embedded.c6 --features rendering # draws on the display
 ```
 
 **Environment variables.**
@@ -310,21 +310,21 @@ python devops/tools/pill.py build examples/cube_esp32/cube_esp32_rust --build-ta
 | The embedded build: board, ESP-IDF settings, cargo, size check | `devops/core/build.py`                                                                 |
 | The frontend's workspace, features and `release-embedded`     | `modules/frontends/pill_embedded/Cargo.toml`                                            |
 | The check that the `espidf` feature and the triple agree      | `modules/frontends/pill_embedded/build.rs`                                              |
-| The shared run: start-up, panel attach, update loop           | `modules/frontends/pill_embedded/src/lib.rs`                                            |
+| The shared run: start-up, display attach, update loop           | `modules/frontends/pill_embedded/src/lib.rs`                                            |
 | The ESP-IDF entry point, worker pool, pacing and heap probe   | `modules/frontends/pill_embedded/src/bin/espidf_target.rs`                              |
 | The board folders                                             | `modules/frontends/pill_embedded/res/board_configs/`                                    |
-| The panel attach and each update's three sections             | `modules/hosting/pill_player/src/panel_rendering.rs`                                    |
-| The `PanelOutput` trait and `PanelOutputSlot`                 | `modules/rendering/pill_renderer_api/src/panel_output.rs`                               |
+| The display attach and each update's three sections             | `modules/hosting/pill_player/src/display_rendering.rs`                                    |
+| The `DisplayOutput` trait and `DisplayOutputSlot`                 | `modules/rendering/pill_renderer_api/src/display_output.rs`                               |
 | The board's identity and the board layer in the resolver      | `modules/hosting/pill_settings/src/resolve.rs`                                          |
 | The patched `inventory`                                       | `modules/forks/inventory/`                                                              |
 | The embedded test suite                                       | `devops/tests/test_embedded_build.py`                                                   |
-| A project with one build target per board, and its panel driver | `examples/cube_esp32/cube_esp32_rust/`                                                |
+| A project with one build target per board, and its display driver | `examples/cube_esp32/cube_esp32_rust/`                                                |
 
 `devops/tests/test_embedded_build.py` builds `examples/headless/headless_rust` for the default board, runs the frontend's clippy in its own workspace, and checks that the factory partition holds the image. It skips itself on a machine without the `esp` toolchain and `IDF_PATH`.
 
 ## Where to read next
 
-- [The software renderer](../../rendering/software_renderer.md): how a frame is drawn on the processor, and how its pixels reach the panel.
+- [The software renderer](../../rendering/software_renderer.md): how a frame is drawn on the processor, and how its pixels reach the display.
 - [Why rendering is split into crates and renderers](../../rendering/renderers_split.md#what-is-a-render-profile): render profiles, the capability check and the resolved plan.
 - [Project settings inside the engine](../project_settings.md#how-are-build-targets-written): how build targets and the board layer are read.
 - [Desktop builds](standalone_target.md) and [Browser builds](web_target.md): the other two places a project ships to.

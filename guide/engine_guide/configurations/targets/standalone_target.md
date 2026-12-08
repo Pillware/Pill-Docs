@@ -114,7 +114,7 @@ python devops/tools/pill.py build examples/cube/cube_rust --features rendering  
 
 The project's renderer, picked by the same rules as in a development run: `host.renderer`, or else the one enabled module that names a rendering data crate. [How does Pill pick the renderer?](../../rendering/renderers_split.md#how-does-pill-pick-the-renderer) has the rules.
 
-Most projects draw with the **GPU renderer**. A project that enables the **software renderer** draws with it on the desktop too, as a preview of a board: the renderer draws at the panel's size, and the frame is stretched over the window. On the desktop the panel is 240x240 unless `PILL_PANEL_WIDTH` and `PILL_PANEL_HEIGHT` say otherwise (see [How large is the panel?](../../rendering/software_renderer.md#how-large-is-the-panel)).
+Most projects draw with the **GPU renderer**. A project that enables the **software renderer** draws with it on the desktop too, as a preview of a board: the renderer draws at the display's size, and the frame is stretched over the window. On the desktop the display is 240x240 unless `PILL_DISPLAY_WIDTH` and `PILL_DISPLAY_HEIGHT` say otherwise (see [How large is the display?](../../rendering/software_renderer.md#how-large-is-the-display)).
 
 The preview only shows on Windows. The stretch calls Windows' GDI directly rather than through a crate, and no other platform has an implementation yet. On Linux and macOS the software renderer still draws every frame, but the window stays blank.
 
@@ -196,7 +196,7 @@ At startup the executable:
 | The one file that picks what drives the loop                      | `modules/frontends/pill_standalone/src/posture.rs`       |
 | The `std` DLL copy a development build stages                     | `modules/frontends/build_support/stage_std_dylib.rs`     |
 | The Cargo profiles                                        | `modules/Cargo.toml`                                     |
-| The software renderer's desktop preview                           | `modules/hosting/pill_player/src/panel_blit.rs`          |
+| The software renderer's desktop preview                           | `modules/hosting/pill_player/src/frame_blit.rs`          |
 | How a shipped program starts                                      | `modules/hosting/pill_player/src/static_project.rs`      |
 
 ## Where to read next
