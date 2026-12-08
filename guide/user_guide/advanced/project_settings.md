@@ -33,8 +33,6 @@ description: "A spinning cube."
 
 # The extensions the project uses, in the order they load.
 modules:
-  pill_rendering:
-    enabled: true
   pill_renderer:
     enabled: true
   pill_physics:

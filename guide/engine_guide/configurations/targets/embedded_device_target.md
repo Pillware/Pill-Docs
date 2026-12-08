@@ -59,7 +59,7 @@ The build is still a shipping-mode build: it uses the same settings resolver, th
 
 Four things. The first two are settings; the last two are code only the project can write, because only the project knows which display it uses and how it is wired.
 
-1. **The software renderer.** The project enables `pill_rendering` and `pill_software_renderer` under `modules:`. An embedded device build that links a renderer not written for the embedded device stops before cargo runs; see [Which renderer may an embedded device use?](../../rendering/renderers_split.md#which-renderer-may-an-embedded-device-use).
+1. **The software renderer.** The project enables `pill_software_renderer` under `modules:`. An embedded device build that links a renderer not written for the embedded device stops before cargo runs; see [Which renderer may an embedded device use?](../../rendering/renderers_split.md#which-renderer-may-an-embedded-device-use).
 2. **A build target that names the embedded device config**, under `build_target_overrides.embedded_device`, either in the target itself or in the frontend's `general` overlay. The target can also change the renderer's choices for that embedded device config, such as `default_shading_method` or `max_resolution`.
 3. **A display driver.** A type that implements `DisplayOutput` from the renderer contract and sends each finished picture, a **display frame**, to the display. The project inserts it into the world as a `DisplayOutputSlot` resource from its `init`. Without one, the image runs headless.
 4. **The display's wiring per embedded device config**, when the project supports several embedded device configs. The build writes the target's embedded device config into `PILL_EMBEDDED_DEVICE_CONFIG`, which `build.rs` reads.

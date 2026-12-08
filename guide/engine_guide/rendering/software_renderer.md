@@ -356,7 +356,7 @@ python devops/tools/pill.py run modules/extensions/rendering/pill_software_rende
 
 The same value can be written as `engine.display_size: [240, 280]` in `project_settings.yaml`. A shipped build bakes it at build time, so a program reads no environment variable for it at runtime.
 
-`embedded_device_display` is a complete project, a textured quad, a light, a UI panel and debug lines, that enables `pill_rendering` and `pill_software_renderer` and nothing else.
+`embedded_device_display` is a complete project, a textured quad, a light, a UI panel and debug lines, that enables `pill_software_renderer` and nothing else.
 
 ## Where is this configured?
 

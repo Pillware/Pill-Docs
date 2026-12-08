@@ -360,7 +360,7 @@ The host resolves twice, because a module's schema exists only after its DLL has
 
 Strict settings cannot stop the run at step 8, because the modules are already loaded. Instead, if the second resolution fails, the host logs `[settings] the project's module settings do not resolve; every module keeps the values it has` and applies nothing.
 
-> **Example:** a project enables `pill_rendering`, `pill_renderer` and `pill_physics`, writes `enabled: false` under `pill_audio`, and sets `gravity_y: -4.0` and `engine.frame_breakdown: true`.
+> **Example:** a project enables `pill_renderer` and `pill_physics`, writes `enabled: false` under `pill_audio`, and sets `gravity_y: -4.0` and `engine.frame_breakdown: true`.
 >
 > 1. The first resolution loads `engine`, `host` and `editor`, defers the three enabled modules, and disables `pill_audio`. The host logs `a setting overrides its default` for `engine.frame_breakdown`, and `the project disables this module; its runtime settings are not checked` for `pill_audio`. Nothing looks at `gravity_y` yet, because no physics schema exists.
 > 2. The host builds and loads the three modules. `pill_physics` registers its schema in `register`.

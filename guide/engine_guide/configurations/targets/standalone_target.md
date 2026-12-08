@@ -64,7 +64,7 @@ The one flag changes three things in a standalone build:
 - **The bundle links the project's renderer.** Without the flag, the bundle links no renderer at all. It still links the rendering data crate the project enables, so the project's rendering components and assets exist in both cases.
 - **The project's own `rendering` feature is turned on**, when the project declares one.
 
-> **Example:** `examples/cube/cube_rust` enables `pill_rendering` and `pill_renderer`.
+> **Example:** `examples/cube/cube_rust` enables `pill_renderer`.
 >
 > - `pill.py build examples/cube/cube_rust` makes an executable that runs the project's systems and logs, but opens no window. `pill_renderer` is not in it.
 > - `pill.py build examples/cube/cube_rust --features rendering` makes an executable that opens a window and draws the cube with the GPU renderer.

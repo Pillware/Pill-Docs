@@ -135,8 +135,6 @@ modules:
     enabled: true
   pill_physics:
     enabled: true
-  pill_rendering:
-    enabled: true
   pill_renderer:
     enabled: true
     build:
