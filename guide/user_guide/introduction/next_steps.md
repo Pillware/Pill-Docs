@@ -29,7 +29,7 @@ The editor runs in development mode and shows the scene while your code reloads.
 
 ## How do I build something I can ship?
 
-[Build configurations](../advanced/build_configurations.md) covers the four axes every build picks one value on - development or shipping mode, the Rust compiler profile, headless or windowed, and the .NET configuration - and the commands for shipping and browser builds.
+[Build configurations](../advanced/build_configurations.md) covers the four axes every build picks one value on - development or shipping mode, the Cargo profile, headless or windowed, and the C# profile - and the commands for shipping and web builds.
 
 ## What else can I run?
 

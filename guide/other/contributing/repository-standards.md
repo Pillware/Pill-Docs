@@ -125,7 +125,7 @@ and the editor, and a change to any of them is `hot_reload`.
 | `editor`     | editor shell, tabs, panels, gizmo, selection, undo, the scripted test channel               |
 | `csharp`     | anything only C# projects notice: bridge, runtime, compiler, analyzers                      |
 | `input`      | input devices and events                                                                    |
-| `web`        | browser builds, the web frontends, the native/web platform layer                            |
+| `web`        | web builds, the web frontends, the native/web platform layer                                |
 | `shipping`   | shipping builds, bundles, static linking                                                    |
 | `devops`     | test suites, tools, setup scripts                                                           |
 | `examples`   | example projects                                                                            |
@@ -283,7 +283,9 @@ Without the blank line above it, a footer is read as part of the text before
 it.
 
 Never credit an AI tool. Delete any `Co-Authored-By` line naming an assistant,
-or "Generated with" line, that a tool adds.
+or "Generated with" line, that a tool adds. The `commit-msg` hook removes such a
+line as the commit is made, and the commit-policy gate refuses a history that
+still carries one, so a commit a tool wrote without the hooks cannot merge.
 
 ### Breaking changes
 

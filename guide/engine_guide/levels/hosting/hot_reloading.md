@@ -171,7 +171,7 @@ The pass only fixes pointers the engine knows about. That is why old DLLs stay l
 
 ## What happens when you save a source code file?
 
-1. **The watcher notices the save.** Each module has its own watcher on its source folder. A single save produces several file system events, so the watcher waits for the burst to stop (60 milliseconds by default, `PILL_WATCH_DEBOUNCE_MS` to change it) and treats it as one change. Files inside `target/`, `bin/` and `obj/` are ignored, as are editor temporary files such as `foo.rs~`.
+1. **The watcher notices the save.** Each module has its own watcher on its source folder. A single save produces several file system events, so the watcher waits for the burst to stop (60 milliseconds by default, set by `host.watch_debounce_ms`) and treats it as one change. Files inside `target/`, `bin/` and `obj/` are ignored, as are editor temporary files such as `foo.rs~`.
 2. **The watcher bumps a counter.** This is all the watcher thread does. It never builds, loads or touches engine state, which is why any DLL can be swapped at any moment without a thread running inside it.
 3. **The next update sees the counter.** At the start of the update, before any system runs, the host compares that counter with the value it last handled. A difference means "this module has an edit waiting".
 4. **The module is built.** Cargo runs in the engine's workspace. The built DLL is copied into a private hot-load folder so the loaded generation is never the file cargo writes.

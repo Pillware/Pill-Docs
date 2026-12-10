@@ -343,7 +343,7 @@ Explain where the behavior is configured and how it is controlled.
 ### Where is linking configured?
 
 - `modules/.cargo/config.toml` — Configures development linking behavior.
-- `devops/ci_cd/build_shipping.py` — Clears the development linking flag for shipping builds.
+- `devops/core/build.py` — Clears the development linking flag for shipping builds.
 
 This helps readers who only want conceptual understanding while still serving developers who need implementation details.
 
@@ -454,6 +454,8 @@ Provide relevant paths, flags, commands, and implementation references.
 
 Only include sections that meaningfully contribute to understanding.
 
+A page about something the reader runs, such as a build or a tool, adds a "How do I ...?" section right after At a Glance, with the commands and what to expect from them. The sections that explain the mechanism follow it, so a reader who only wants to run the thing can stop there.
+
 **Rule:** Use a predictable structure, but do not force unnecessary sections into simple topics.
 
 ---
@@ -506,14 +508,41 @@ A reader who meets two different words assumes they mean two different things. A
 | **editor module**                        | A module that only the editor builds and loads, to change how the editor works with a project: an extension's `<extension>_editor` crate or a project's `<package>_editor` crate. The code calls it an **editor crate**. | editor plugin, editor add-on                                                                                                                                                      |
 | **host**                                 | The part of Pill that builds, loads and reloads modules in development mode (`pill_development_host`). Say **development host** the first time.                                                            | player, loader                                                                                                                                                                    |
 | **player**                               | The part of Pill that owns the engine and runs the project every update, in every mode (`pill_player`). Not the same as the host. Its main types are still named `Runtime` and `RenderingRuntime` in code. | runtime, core loop                                                                                                                                                                |
-| **frontend**                             | An executable that owns the window, the operating system's events and the main loop, and drives Pill every update: `pill_standalone`, `pill_web`, `pill_editor`.                                           | launcher, shell, app                                                                                                                                                              |
+| **frontend**                             | An executable that owns the window, the operating system's events and the main loop, and drives Pill every update: `pill_standalone`, `pill_web`, `pill_editor`, `pill_embedded`.                          | launcher, shell, app                                                                                                                                                              |
 | **update**                               | One pass of the main loop: input goes in, the systems run, the result is drawn. The code calls it a **frame** (`run_frame`, `FrameDriver`); use "frame" only when naming those.                        | frame, tick, step                                                                                                                                                                 |
 | **headless** / **windowed**              | Running with no window and no renderer vs with both.                                                                                                                                                       | console mode, graphical mode                                                                                                                                                      |
 | **executable**                           | The program you start, for example `pill_standalone.exe`.                                                                                                                                                  | binary, app, exe                                                                                                                                                                  |
 | **DLL**                                  | A library loaded while the program runs.                                                                                                                                                                   | shared object, dynamic library (fine once in a general explanation)                                                                                                               |
-| **development mode** / **shipping mode** | The two ways to build a project. See `build_configurations.md`.                                                                                                                                            | dev build, shipping build, debug build, release mode (Pill's mode; a Cargo `release` profile is a different axis), posture (the code's name for a mode's compiled implementation) |
-| **build axes**                           | The four settings a build picks one value on, independently of each other: Pill mode, Rust compiler profile, window, and .NET configuration.                                                               | dimension, build matrix                                                                                                                                                           |
-| **build configuration**                  | The four values one build picked, one per axis: development + `debug` + headless + `Release` is one. The mode alone is not the configuration.                                                              | build (when the whole set is meant), combination of settings, posture                                                                                                             |
+| **development mode** / **shipping mode** | The two ways to build a project. See `build_configurations.md`.                                                                                                                                            | dev build, shipping build, debug build, release mode (Pill's mode; a Cargo `release` config is a different axis), posture (the code's name for a mode's compiled implementation) |
+| **build axes**                           | The four settings a build picks one value on, independently of each other: Pill mode, Cargo config, window, and C# config.                                                                               | dimension, build matrix                                                                                                                                                           |
+| **build configuration**                  | The four values one build picked, one per axis: development + the `debug` Cargo config + headless + `debug` C# is one. The mode alone is not the configuration.                                          | build (when the whole set is meant), combination of settings, posture                                                                                                             |
+| **Cargo config**                        | The `[config]` cargo compiles a build with, such as `debug`, `release` or `release-embedded-device`, picked with `--rust-config`. One of the build axes.                                                         | Rust config, Rust compiler config, config (alone; a software renderer config is a different thing)                                                                                       |
+| **standalone build**                     | A shipping-mode build that produces an executable for the operating system and processor it is built on, made by `pill.py build` (build target `standalone`, the default, which builds the `pill_standalone` frontend). The executable runs on a desktop with a window, or headless on a server. See `configurations/targets/standalone_target.md`. | desktop build (`pill_standalone` also runs on servers), native build, PC build |
+| **web build**                            | A build that compiles a Rust project to WebAssembly and writes a page that draws with WebGPU: `pill.py build --build-target web` for the page you publish, `pill.py run --web` for an unoptimized one while working. See `configurations/targets/web_target.md`. | browser build, WASM build, wasm-pack build |
+| **web editor**                           | The editor running in a web browser (`pill_web_editor`), built with `pill.py run <project> --web --editor`. | browser editor, browser version |
+| **embedded device build**                       | A shipping-mode build for an embedded device, made by `pill.py build --build-target embedded_device.<name>`. It produces an image to flash, not an executable.                                               | device build, firmware build, ESP build                                                                                                                                           |
+| **target triple**                        | Rust's name for the processor and operating system a build compiles for, for example `riscv32imac-esp-espidf`.                                                                                             | target (alone), architecture                                                                                                                                                      |
+| **build target**                         | A named build under `build_target_overrides.<frontend>.targets:` in `project_settings.yaml`, spelled `<frontend>.<name>` (for example `embedded_device.esp32_c6`). Its settings change one shipping build, and an embedded device target also names the embedded device config it builds for. | target (alone, it is easy to confuse with a target triple), platform                                                                                                              |
+| **overlay**                              | The settings one build target writes, or the settings one frontend's `general:` block writes for every build of that frontend. Shipping builds read overlays; development runs do not.                 | patch (a hot patch is something else), config                                                                                                                                    |
+| **settings entry**                       | One group of settings with one owner: `host:`, `engine:` or `editor:` at the top of `project_settings.yaml`, or one module's block under `modules:`. Say **entry** once the context is clear.            | section, block, module settings (when `host`, `engine` or `editor` is meant)                                                                                                       |
+| **settings layer**                       | One place a setting's value can come from: the declared default, an embedded device config folder, `project_settings.yaml`, `project_settings.local.yaml`, an overlay, or a `PILL__` environment variable.                | level, tier, source (fine for the one layer a value came from)                                                                                                                    |
+| **build option**                         | A setting under `modules.<module>.build` that turns one of the module's cargo features on or off. The module's `Cargo.toml` lists it under `[package.metadata.pill.settings.build]`.                    | build flag, feature (alone; the cargo feature is what a build option turns on)                                                                                                    |
+| **capability**                           | A setting that states what an embedded device's hardware can do, such as `shading_methods` or `filtering`. Only the embedded device config folder may set one.                                                                            | hardware setting                                                                                                                                                   |
+| **embedded device config**                      | The ESP-IDF settings and flash layout for one embedded device, for example the ESP32-C6-DevKitC-1, held in a folder under `embedded_device_configs/`.                                                        | device (when the embedded device model is meant), chip (the chip is only one part of an embedded device)                                                                                                     |
+| **display**                              | The small screen wired to an embedded device. The project registers it, and the renderer draws on it instead of on a window.                                                                                         | panel (for an embedded device display), screen, LCD                                                                                                                                          |
+| **display frame**                        | The finished picture the software renderer hands over after each update: RGB565 pixels at the display's size (`DisplayFrame`). It goes to an embedded device's display, a window or a web page's canvas.               | frame (alone; the render frame is what a renderer draws from, the display frame is what it produces), panel frame, image                                                          |
+| **software renderer config**                       | What one embedded device config allows an embedded device to draw: its shading methods, kinds of pass, texture features and memory budgets (`RenderProfile`).                                                                                  | config (alone; a Cargo config is a different thing), capabilities (`RenderCapabilities` is a different type), hardware config                                          |
+| **capability check**                     | The build step that compares what a project draws with a software renderer config, then degrades or refuses whatever the config cannot draw.                                                                       | compatibility check, validation                                                                                                                                                   |
+| **resolved plan**                        | What the capability check decided one build target draws: each material's shading method, what each pass does and how each texture is stored (`ResolvedPlan`, written to `resolved_plan.json`).             | plan (alone, it is easy to confuse with an implementation plan), report (the report is the list of findings)                                                                     |
+| **renderer**                             | The module that turns the render frame into a picture every update: the GPU renderer or the software renderer. A project enables exactly one.                                                             | backend, rasterizer (the rasterizer is one part of the software renderer)                                                                                                         |
+| **GPU renderer**                         | The renderer that draws with the graphics card through wgpu (`pill_renderer`).                                                                                                                             | wgpu renderer, master renderer, main renderer                                                                                                                                     |
+| **software renderer**                    | The renderer that draws on the processor into an RGB565 framebuffer, for an embedded device's display or a preview in a window (`pill_software_renderer`).                                                            | processor renderer, embedded device renderer, CPU renderer                                                                                                                               |
+| **renderer contract**                    | The crate every renderer implements and the host links: the `PillRenderer` trait and the plain data a renderer is handed (`pill_renderer_api`).                                                           | renderer API (fine when naming the crate), interface                                                                                                                              |
+| **rendering data crate**                 | The crate that defines what a project draws with: the rendering components, the six rendering asset types and `RenderingManager` (`pill_rendering`). Say **data crate** once the context is clear.         | renderer data, rendering module                                                                                                                                                   |
+| **render frame**                         | The `RenderFrame` resource: everything a renderer needs to draw one update, written by the `rendering` system as plain data. Say **frame** alone only after "render frame" has been introduced.            | frame packet, draw list (a draw list is UI data)                                                                                                                                  |
+| **surface**                              | One window or canvas a renderer draws into, named by a `SurfaceId`. An embedded device's display is not a surface.                                                                                                    | viewport (a viewport is a rectangle inside a surface), swapchain, window (when the renderer's side is meant)                                                                      |
+| **pass chain**                           | The ordered passes a renderer runs every update, resolved from the `RenderingPipeline` asset the project selected. Say **chain** once the context is clear.                                                | pipeline (the pipeline is the asset the chain comes from), render graph                                                                                                           |
+| **shading method**                         | How often the software renderer runs a material's shader: once per triangle (flat), once per corner (Gouraud) or once per pixel. Say **shading method** once the context is clear.                                   | tier, quality level, shading mode                                                                                                                                                       |
 | **dynamic linking** / **static linking** | Keeping a library as a separate DLL vs copying its code into the module that uses it.                                                                                                                      | dynamic/static binding                                                                                                                                                            |
 | **hot reload**                           | Rebuilding a whole module and swapping it in while the project keeps running.                                                                                                                              | live reload, hot swap                                                                                                                                                             |
 | **hot patch**                            | Replacing a single function body without reloading its module.                                                                                                                                                                          | hot reload (they are different operations)                                                                                                                                        |
@@ -545,6 +574,8 @@ These words have exact ECS meanings. Use them **only** in that sense, and explai
 | facade                  | It is jargon.                                    | Describe it first ("the crate every module uses to talk to the engine"), then name it: `pill_engine` |
 | binary                  | It is ambiguous between the file and the format. | executable, or DLL                                                                                   |
 | plugin                  | Pill has no separate plugin concept.             | extension, or module                                                                                 |
+| panel (for a display)   | The engine calls the embedded device's screen a display.   | display                                                                                              |
+| desktop (for where `pill_standalone` runs) | `pill_standalone` also runs headless, on servers. | Windows, Linux or macOS; a standalone build; in a window |
 
 ---
 
@@ -556,21 +587,21 @@ Readers run Pill on different operating systems and in different shells. A comma
 
 ````markdown
 ```powershell
-$env:PROJECT_PATH = "examples/my_project"
-python devops/ci_cd/build_shipping.py                # Rust or C# project
-python devops/ci_cd/build_shipping.py --csharp-aot   # C# project as NativeAOT
+$env:PILL__PILL_PHYSICS__PHYSICS__GRAVITY_Y = "-1.6"
+python devops/tools/pill.py run examples/my_project              # development run
+python devops/tools/pill.py run examples/my_project --headless   # the same, without a window
 ```
 ```cmd
-set PROJECT_PATH=examples/my_project
-REM Rust or C# project
-python devops/ci_cd/build_shipping.py
-REM C# project as NativeAOT
-python devops/ci_cd/build_shipping.py --csharp-aot
+set PILL__PILL_PHYSICS__PHYSICS__GRAVITY_Y=-1.6
+REM Development run
+python devops/tools/pill.py run examples/my_project
+REM The same, without a window
+python devops/tools/pill.py run examples/my_project --headless
 ```
 ```bash
-export PROJECT_PATH="examples/my_project"
-python devops/ci_cd/build_shipping.py                # Rust or C# project
-python devops/ci_cd/build_shipping.py --csharp-aot   # C# project as NativeAOT
+export PILL__PILL_PHYSICS__PHYSICS__GRAVITY_Y="-1.6"
+python devops/tools/pill.py run examples/my_project              # development run
+python devops/tools/pill.py run examples/my_project --headless   # the same, without a window
 ```
 ````
 
@@ -583,9 +614,38 @@ The three blocks run the same commands. Only the shell syntax differs:
 | Comment on its own line       | `# text`                        | `REM text`                              | `# text`                        |
 
 - **Never put a `#` comment after a command in `cmd`.** `cmd` has no `#` comments, so it passes `#` and the words after it to the command as extra arguments. Move the comment to a `REM` line above the command instead.
-- **Write paths with forward slashes** (`devops/ci_cd/build_shipping.py`) in all three blocks. `cargo`, `python` and Pill accept them in every shell, so the paths stay the same in each block.
+- **Write paths with forward slashes** (`devops/tools/pill.py`) in all three blocks. `cargo`, `python` and Pill accept them in every shell, so the paths stay the same in each block.
 - **Keep the same layout around the blocks.** Inside a numbered list, indent all three blocks to the list item's level. Inside a blockquote, start every line of all three blocks with `>`.
 - **Write all three even when the commands are identical.** A block of plain `cargo` or `python` commands looks the same in every shell, but the three labelled blocks tell the reader that the commands were written for their shell too.
+
+The site shows the three blocks as one box with a tab per shell. It groups blocks that follow each other directly, which is one more reason to leave no empty line between them.
+
+---
+
+## 20. Fold Optional Detail, and Flag What Bites
+
+The site renders VitePress containers, so a page can show its main path and keep Level 3 material one click away. Use them to make a long page lighter, never to hide something a reader needs.
+
+**`::: details <question>`** folds a block behind a title the reader can click. Use it for material a reader can skip without losing the mental model: why an internal choice was made, the exact command underneath a step, the mechanics of an edge case.
+
+````markdown
+::: details Why is `pill_embedded` its own workspace?
+Because its only code needs the ESP-IDF SDK, and no host build may try to resolve it. ...
+:::
+````
+
+- **Answer first, outside the fold.** The visible text before a details block must already say what happens; the fold only says why, or exactly how.
+- **Title it with a question**, the way a heading is titled. Inline code works in the title.
+- **Never fold a heading, and never fold a section another page links to.** A link cannot open a closed block, and a heading inside one still shows in the page outline.
+- **Fold one whole topic.** A details block holds a few paragraphs, a table or an example, not a single sentence.
+
+**`::: warning <title>`** marks something that fails or misleads quietly when the reader misses it: a setup step whose absence only shows up later, a folder two builds share, a value that applies in one mode and not in the other. Use one or two per page at most; a page full of warnings has none.
+
+**`::: tip <title>`** holds help a reader needs once, such as installing a tool before the first build.
+
+**Group long lists.** When an Exceptions and Limitations section grows past about six items, split it under question headings, such as "What does a web build not support?" and "What should I watch for when building?".
+
+**Rule:** The text a reader sees without clicking must give the whole mental model; a fold only adds depth.
 
 ---
 

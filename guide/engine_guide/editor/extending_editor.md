@@ -334,7 +334,7 @@ An editor module is a full module, so its entry point registers whatever its ima
 
 ## Exceptions and limitations
 
-- **The browser editor links no editor crates.** `generate_shipping_bundle.py --web --editor` links only the editor's own modules for its frontend, which today means the egui shell `pill_editor_shell`, beside the runtime modules. It finds them by the same tag rule the host uses. Extension and project editor crates work only in the native `pill_editor`.
+- **The web editor links no editor crates.** `generate_shipping_bundle.py --web --editor` links only the editor's own modules for its frontend, which today means the egui shell `pill_editor_shell`, beside the runtime modules. It finds them by the same tag rule the host uses. Extension and project editor crates work only in the native `pill_editor`.
 - **Module panels have no menu entry.** The Window menu lists only the built-in tabs (`EditorTab::ALL`), so a module panel is reached through a saved layout or the scripted `tab module:<slot>`. Today the only panels registered are the shell's own.
 - **A project editor crate is untested for C# projects.** The host resolves it for a C# project too (named after the `.csproj` file) and the managed swap path queues its cascade, but no suite covers that case.
 - **A project editor crate whose first load failed needs an editor restart,** as [What happens when a first load fails?](#what-happens-when-a-first-load-fails) explains.

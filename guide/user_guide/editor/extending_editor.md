@@ -27,7 +27,7 @@ The code calls an editor module an **editor crate**, and names it after the crat
 | When does it load?                        | Only in the editor (`pill_editor`), after the project or the extension it belongs to.                     |
 | When does it reload?                      | When you save one of its files, and whenever the project or the extension it belongs to reloads.          |
 | What can it do?                           | Add panels, run callbacks when the editor changes something, add tools to the Scene view, and extend other tools. |
-| Which builds include it?                  | Only the native editor. Standalone, shipping and web builds never build it, and neither does the browser editor. |
+| Which builds include it?                  | Only the native editor. Standalone, shipping and web builds never build it, and neither does the web editor.     |
 
 A project with an editor module looks like this:
 
@@ -309,7 +309,7 @@ That depends on the kind:
 - **Use a `SOURCE` other than its own package name.** Always pass `env!("CARGO_PKG_NAME")`. The editor uses that name to retire the old callbacks when the module reloads.
 - **Remove or rename a tool while the editor runs.** A reload replaces a tool that `register` registers again, but nothing removes one it stops registering: the old tool stays and points at the module's old code. Restart the editor after removing or renaming a tool.
 - **Write to the world directly from a callback.** The context does offer `world_mut()`, but a direct write gets no undo step. Queue a command instead.
-- **Expect to run outside the native editor.** Standalone, shipping and web builds never build an editor module, and the browser editor doesn't include one either.
+- **Expect to run outside the native editor.** Standalone, shipping and web builds never build an editor module, and the web editor doesn't include one either.
 
 ## Where is this in the code?
 

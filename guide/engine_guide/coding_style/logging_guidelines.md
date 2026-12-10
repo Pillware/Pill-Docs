@@ -525,7 +525,7 @@ Examples: `the hot reload switches`, `[project] init ran`, `[ui] producer=`,
   and its fields, the `|`, the order of time, level and target). One shared
   helper in `devops/core` describes the layout and builds the patterns from a
   message and the fields a test wants, so a change to the format touches one
-  place. (W-0218 adds it; until then, suites still spell the layout.)
+  place. (A shared helper is planned; until then, suites still spell the layout.)
 
 ## 10. Extensions and game projects
 

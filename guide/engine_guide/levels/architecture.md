@@ -34,14 +34,14 @@ Four layers run inside each other, like boxes in boxes. Each layer only talks to
 └───────────────────────────────────────────────────────────────────────┘
 ```
 
-- **The frontend** is the executable. It opens the window, receives keyboard and mouse events from the operating system, and runs the main loop. Pill has three: `pill_standalone` for the desktop, `pill_web` for the browser, and `pill_editor`. See [Frontends](frontends/frontends.md).
+- **The frontend** is the executable. It runs the main loop, and when it has a window or a canvas it also receives the keyboard and mouse events. Pill has five: `pill_standalone` for Windows, Linux and macOS, on a desktop or a server; `pill_web` for the web; `pill_editor` and `pill_web_editor` for the editor on the desktop and on the web; and `pill_embedded` for an embedded device. See [Frontends](../configurations/targets/frontends.md).
 - **The player** (`pill_player`) creates the engine and runs one update whenever the frontend asks. It also attaches the renderer to the window and reports errors. See [`pill_player`](hosting/pill_player.md).
 - **The engine** holds all the data in a **world** and runs the code that changes it. See [The engine crates](engine.md).
 - **The modules** are the code that makes your project what it is: the **project** itself, plus the **extensions** it picked, such as physics or splines.
 
 > **Example:** you start `pill_standalone` with `PROJECT_PATH` pointing at a small arcade project. The frontend opens a window and creates the player. The player creates the engine and loads the project and the `pill_physics` extension it listed. From now on, about 60 times a second, the frontend says "run one update", and the engine runs the project's code and the physics code.
 
-The frontend never touches the world, and the project never touches the window. That separation is what lets one project run unchanged in a desktop window, in a browser, in the editor, or with no window at all.
+The frontend never touches the world, and the project never touches the window. That separation is what lets one project run unchanged in a window, in a browser, in the editor, or with no window at all, for example on a server.
 
 ## Stage 2: What is a project made of?
 
@@ -233,7 +233,7 @@ Each layer from stage 1 is its own group of Rust crates, in its own folder under
 
 | Layer                | Folder                                   | Main crates                                                       | Read more |
 | -------------------- | ---------------------------------------- | ----------------------------------------------------------------- | --------- |
-| frontends            | `modules/frontends/`, `modules/editor/`  | `pill_standalone`, `pill_web`, `pill_editor`                      | [Frontends](frontends/frontends.md), [Editor](../editor/editor.md) |
+| frontends            | `modules/frontends/`, `modules/editor/`  | `pill_standalone`, `pill_web`, `pill_embedded`, `pill_editor`, `pill_web_editor` | [Frontends](../configurations/targets/frontends.md), [Editor](../editor/editor.md) |
 | player and host      | `modules/hosting/`                       | `pill_player`, `pill_development_host`                            | [Hosting](hosting/hosting.md) |
 | engine               | `modules/engine/`                        | `pill_core`, `pill_engine_core`, `pill_engine` and two macro crates | [The engine crates](engine.md) |
 | renderer contract    | `modules/rendering/`                     | `pill_renderer_api`                                               | [Extensions](extensions.md) |
@@ -309,7 +309,7 @@ A few pieces deserve one more sentence each:
 - **C# projects** run through a bridge: the engine stays in Rust, the project's systems are written in C#, and C# code reloads through an in-process compiler.
 - **Shipping mode** generates one crate that names the project and its extensions as ordinary dependencies, and links everything into one executable with no hot reload.
 
-See [Build configurations](../other/build_configurations.md) for how each mode is built, [Starting a statically linked project](hosting/hosting_advanced.md) for how shipping mode starts a project it cannot name, and [`pill_standalone`](frontends/pill_standalone.md) and [`pill_web`](frontends/pill_web.md) for the two game frontends.
+See [Build configurations](../configurations/build_configurations.md) for how each mode is built, [Starting a statically linked project](hosting/hosting_advanced.md) for how shipping mode starts a project it cannot name, and [Frontends](../configurations/targets/frontends.md) for the frontends that run a project.
 
 ## Where to go next
 
@@ -320,7 +320,7 @@ See [Build configurations](../other/build_configurations.md) for how each mode i
 | change the engine itself                            | [The engine crates](engine.md), [Modules](modules.md)             |
 | add or change an extension                          | [Extensions](extensions.md)                                       |
 | work on hot reload                                  | [Hosting](hosting/hosting.md), [Hot reloading](hosting/hot_reloading.md), [Hot function patching](hosting/hot_function_patching.md) |
-| run, build and ship                                 | [Build configurations](../other/build_configurations.md), [Environment variables](../other/environment_variables.md) |
+| run, build and ship                                 | [Build configurations](../configurations/build_configurations.md), [Environment variables](../configurations/environment_variables.md) |
 | measure and test                                    | [Profiling](../other/profiling.md), [Automated tests](../devops/automated_tests.md) |
 | follow the code style                               | [Free functions and modules](../coding_style/free_functions_and_modules.md), [Logging guidelines](../coding_style/logging_guidelines.md) |
 

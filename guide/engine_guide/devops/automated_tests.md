@@ -39,7 +39,7 @@ There are three, in `devops/tests/projects/`:
 | Test project | Kind | Used for                                                                                                         |
 | ------------ | ---- | ---------------------------------------------------------------------------------------------------------------- |
 | `native/`    | Rust | everything that edits and reloads: hot reload, hot patching, schema migration, resources and settings surviving a reload, the shipping bundle. It loads the `pill_spline` extension, so module reloads and the module-to-project cascade can be tested |
-| `scene/`     | Rust | everything that mostly reads: the editor, picking, extra windows, the browser build, asset reimport, the UI theme. A camera and three models, sized so an editor click at the center of a viewport hits a mesh. It loads no extensions, so its builds stay fast |
+| `scene/`     | Rust | everything that mostly reads: the editor, picking, extra windows, the web build, asset reimport, the UI theme. A camera and three models, sized so an editor click at the center of a viewport hits a mesh. It loads no extensions, so its builds stay fast     |
 | `managed/`   | C#   | the Rust/C# bridge, C# hot reload, the Roslyn analyzers and the managed iteration benchmark                      |
 
 **How a suite uses one.** A suite starts the host with `PROJECT_PATH` pointing at a test project, then changes the project the way a developer would and checks how the host reacts:
@@ -211,7 +211,7 @@ Besides the suites in `devops/tests`, the gate runs `cargo fmt`, clippy in four 
 
 **Editor tier** - `test_editor_egui.py` drives the real editor through about a dozen step areas: startup, shell patch and reload, dock and viewports, selection and gizmo, inspector and assets, systems and preferences, theme layers, the game view, the toolbox and grid, recovery and a clean exit.
 
-**Build tier** - `test_shipping_smoke.py` (a shipping binary runs and contains no reload machinery), `test_web_smoke.py` (a browser build draws frames with WebGPU in headless Chrome or Edge), `test_examples.py` (every example builds in the release profile), `test_extension_examples.py` (every extension example builds and runs), `test_wrapper_entry_points.py`, `test_engine_exports.py` and `test_csharp_analyzer.py`.
+**Build tier** - `test_shipping_smoke.py` (a shipping binary runs and contains no reload machinery), `test_web_smoke.py` (a web build draws frames with WebGPU in headless Chrome or Edge), `test_examples.py` (every example builds in the release profile), `test_extension_examples.py` (every extension example builds and runs), `test_wrapper_entry_points.py`, `test_engine_exports.py` and `test_csharp_analyzer.py`.
 
 **Manual** - `test_pbr_native.py` needs a real screen and a binary argument, so it never runs by default.
 
@@ -268,7 +268,7 @@ The recorded history shows the suites are not perfectly stable. Across recent ru
 
 ## What do they cover, and what not?
 
-**Covered well:** hot reload and hot patching of Rust projects and extensions, schema migration, shared type identity across DLLs, resource survival, the hot-reload switches, asset reimport, shader recompiling, a manager's declared settings, the theme pipeline, the C# bridge and C# hot reload, the egui editor's main workflows, shipping and browser builds starting and running, and the build rules (renderer boundaries, engine layout, feature agreement, export counts).
+**Covered well:** hot reload and hot patching of Rust projects and extensions, schema migration, shared type identity across DLLs, resource survival, the hot-reload switches, asset reimport, shader recompiling, a manager's declared settings, the theme pipeline, the C# bridge and C# hot reload, the egui editor's main workflows, shipping and web builds starting and running, and the build rules (renderer boundaries, engine layout, feature agreement, export counts).
 
 **Covered by other checks in the gate:** the Rust unit and doc tests, which `verify.py` runs in a default, a development, a shipping-engine and a metrics lane, plus clippy in four build configurations.
 
@@ -322,7 +322,7 @@ A suite without a valid `TIER:` stops `run_all.py` with an error, so a new suite
 8. Restore the file between scenarios (`restore_one`) and wait for the reload that the restore causes, so its output cannot leak into the next scenario.
 9. In `finally`, restore every backed-up file and stop the host.
 
-**Edits and restores.** `atomic_write` writes a temporary file and renames it over the original, so the watcher never sees half a file. Suites that must keep line endings exactly write raw bytes instead. `restore_all()` writes the original bytes back and, by default, the original timestamp too, so Cargo does not rebuild what it already built from those bytes. When the last thing the host built was the edited code, the suite keeps a fresh timestamp instead, so the next host start rebuilds the original.
+**Edits and restores.** `atomic_write` writes a temporary file and renames it over the original, so the watcher never sees half a file. Suites that must keep line endings exactly use `atomic_write_bytes`, the same rename with the bytes written as they are. Both replace the target instead of truncating it, so a file the host still holds open for a moment after it exits is written once that host lets go rather than refused. `restore_all()` writes the original bytes back and, by default, the original timestamp too, so Cargo does not rebuild what it already built from those bytes. When the last thing the host built was the edited code, the suite keeps a fresh timestamp instead, so the next host start rebuilds the original.
 
 **Test projects.** Every end-to-end suite runs against one of the three projects in `devops/tests/projects/`; see [What are test projects?](#what-are-test-projects).
 
@@ -361,19 +361,19 @@ An agent uses the same suites as a person, with a few extra rules, because the p
 **Start every long run through the run wrapper.** Any suite, `verify.py`, `check_relevant.py` or host run that may take more than about a minute goes through `.agents/site/agent_run.py`. The wrapper records the command, its full output, its status and the agent's notes under `.construction_site/runs/<run id>/`, so the person can follow it with `list` and `tail`. The repository's `require_run_wrapper.py` hook refuses a background shell command that skips the wrapper.
 
 ```powershell
-python .agents/site/agent_run.py start --label hot-reload --purpose "check the telemetry change" --timeout 900 --stall 300 --item W-0219 --check hot-reload -- python devops/tests/test_hot_reload_suite.py
+python .agents/site/agent_run.py start --label hot-reload --purpose "check the telemetry change" --timeout 900 --stall 300 --item <work-item> --check hot-reload -- python devops/tests/test_hot_reload_suite.py
 python .agents/site/agent_run.py note <run> "waiting for the module reload line"
 python .agents/site/agent_run.py wait <run> --until "PASSED" --max 900
 python .agents/site/agent_run.py stop <run>
 ```
 ```cmd
-python .agents/site/agent_run.py start --label hot-reload --purpose "check the telemetry change" --timeout 900 --stall 300 --item W-0219 --check hot-reload -- python devops/tests/test_hot_reload_suite.py
+python .agents/site/agent_run.py start --label hot-reload --purpose "check the telemetry change" --timeout 900 --stall 300 --item <work-item> --check hot-reload -- python devops/tests/test_hot_reload_suite.py
 python .agents/site/agent_run.py note <run> "waiting for the module reload line"
 python .agents/site/agent_run.py wait <run> --until "PASSED" --max 900
 python .agents/site/agent_run.py stop <run>
 ```
 ```bash
-python .agents/site/agent_run.py start --label hot-reload --purpose "check the telemetry change" --timeout 900 --stall 300 --item W-0219 --check hot-reload -- python devops/tests/test_hot_reload_suite.py
+python .agents/site/agent_run.py start --label hot-reload --purpose "check the telemetry change" --timeout 900 --stall 300 --item <work-item> --check hot-reload -- python devops/tests/test_hot_reload_suite.py
 python .agents/site/agent_run.py note <run> "waiting for the module reload line"
 python .agents/site/agent_run.py wait <run> --until "PASSED" --max 900
 python .agents/site/agent_run.py stop <run>

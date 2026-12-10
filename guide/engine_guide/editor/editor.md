@@ -47,12 +47,23 @@ The editor reads a few development-only environment variables at startup:
 | -------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
 | `PILL_EDITOR_TEST_COMMANDS=<file>`                             | the scripted test channel: the editor reads lines appended to the file and runs them as editor commands |
 | `PILL_EDITOR_TEST_SECONDS=<s>`                                 | quits cleanly after that many seconds                                                                   |
-| `PILL_EDITOR_CONTINUOUS_REDRAW=1`                              | draws every frame, instead of only when something changed                                               |
-| `PILL_EDITOR_NO_OVERLAY=1`                                     | forces the mode without the composition overlay                                                         |
-| `PILL_EDITOR_DETACHED_SCENE=1`                                 | forces scene views into separate windows instead of child windows                                       |
 | `LOCALAPPDATA=<dir>` (Windows), `XDG_STATE_HOME=<dir>` (Linux) | moves the editor's saved state (layout, preferences, keybindings, recovery) into another folder         |
 
 The hot reload switches of the development host (`PILL__HOST__HOT_RELOADING`, `PILL__HOST__FUNCTION_HOT_PATCHING`, `PILL__HOST__ASSETS_HOT_RELOADING`) apply to the editor too.
+
+## What preferences does the editor keep?
+
+The editor keeps `preferences.yaml` in its state folder. Most rows apply as you change them. Three decide how a
+window is built or how the frame loop runs, so the editor reads them once, before its first window: a change takes
+effect at the next start.
+
+| Preference | Default | What it does |
+| --- | --- | --- |
+| `editor.continuous_redraw` | `false` | draws every frame, instead of only when something changed |
+| `editor.ui_overlay` | `true` | `false` draws the UI on the window's own surface, without the composition overlay |
+| `editor.detached_views` | `false` | opens every scene and game view in a top-level window instead of a child window |
+
+The Preferences tab labels these three rows with `(restart)`.
 
 > **Example:** an automated run sandboxes the saved state, drives the editor from a file, and stops on its own:
 >
@@ -93,29 +104,31 @@ python devops/ci_cd/verify.py --only editor
 
 ## How do I run the editor in the browser?
 
-Build the browser editor with `build_web.py --editor` and serve the output folder.
+Build the web editor with `pill.py run --web --editor`, which writes the page into the project's `build/web`, and serve that folder.
 
 ```powershell
-python devops/tools/build_web.py --dev --editor examples/local/project_rs
+python devops/tools/pill.py run examples/local/project_rs --web --editor
 python -m http.server 8000 -d examples/local/project_rs/build/web
 ```
 ```cmd
-python devops/tools/build_web.py --dev --editor examples/local/project_rs
+python devops/tools/pill.py run examples/local/project_rs --web --editor
 python -m http.server 8000 -d examples/local/project_rs/build/web
 ```
 ```bash
-python devops/tools/build_web.py --dev --editor examples/local/project_rs
+python devops/tools/pill.py run examples/local/project_rs --web --editor
 python -m http.server 8000 -d examples/local/project_rs/build/web
 ```
 
-The browser frontend is `pill_web_editor`. It compiles the egui shell into the wasm module and draws it on a transparent canvas over the scene's canvas. The page's `window.pillEditor.command("<line>")` is its scripted channel, with the same command grammar as the native `PILL_EDITOR_TEST_COMMANDS` file.
+`pill.py build --build-target web` refuses `--editor`: the editor is a development posture, not a shipped artifact.
+
+The web frontend is `pill_web_editor`. It compiles the egui shell into the wasm module and draws it on a transparent canvas over the scene's canvas. The page's `window.pillEditor.command("<line>")` is its scripted channel, with the same command grammar as the native `PILL_EDITOR_TEST_COMMANDS` file.
 
 ## Where is this in the code?
 
 - `modules/editor/pill_editor/` - the native editor executable.
 - `modules/editor/pill_editor_core/` - the editor's shared core, used by every editor frontend and the shell module.
 - `modules/editor/pill_editor_shell/` - the egui shell module.
-- `modules/editor/pill_web_editor/` - the browser editor frontend.
+- `modules/editor/pill_web_editor/` - the web editor frontend.
 - `devops/tests/test_editor_egui.py` - the end-to-end suite.
 
 ---

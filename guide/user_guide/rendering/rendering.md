@@ -4,7 +4,7 @@
 
 Rendering turns your world into a picture. You never draw anything yourself. You describe the scene with components, and after your systems have run each update, the renderer reads those components and draws them.
 
-An entity is drawn when it has a `TransformComponent` and a `MeshRendererComponent`. The world also needs one entity with a `CameraComponent` to look through. Pill's GPU renderer, `pill_renderer`, is on in every windowed project and starts with a ready-made **PBR pipeline**: lit meshes, an optional sky, bloom, tone mapping and a final colour grade.
+An entity is drawn when it has a `TransformComponent` and a `MeshRendererComponent`. The world also needs one entity with a `CameraComponent` to look through, and lights to see by: a scene is lit only by the light components it declares. Pill's GPU renderer, `pill_renderer`, is on in every windowed project and starts with a ready-made **PBR pipeline**: lit meshes, an optional sky, bloom, tone mapping and a final colour grade.
 
 ## At a glance
 
@@ -12,6 +12,7 @@ An entity is drawn when it has a `TransformComponent` and a `MeshRendererCompone
 | --------------------------------------- | --------------------------------------------------------------- |
 | an object on screen                     | an entity with `TransformComponent` and `MeshRendererComponent` |
 | a point of view                         | an entity with `TransformComponent` and `CameraComponent`       |
+| light                                   | an entity with `DirectionalLightComponent`, aimed by its rotation, and one with `AmbientLightComponent` |
 | a shape                                 | a `Mesh` asset, from an `.obj` file                             |
 | a surface look                          | a `Material` asset, usually a `.material` file                  |
 | an image on a surface                   | a `Texture` asset, from a `.png`, `.jpg` or `.hdr` file         |
@@ -24,27 +25,32 @@ The renderer's types come from the crate `pill_rendering`. Your project depends 
 
 ## What do I need to put something on screen?
 
-You need a camera and at least one drawable entity. Both need a `TransformComponent`, which says where they are, how they are rotated and how they are scaled.
+You need a camera, at least one drawable entity, and a light. Each needs a `TransformComponent`, which says where it is, how it is rotated and how it is scaled.
 
-| Component               | What it says                         |
-| ----------------------- | ------------------------------------ |
-| `TransformComponent`    | where the entity is                  |
-| `CameraComponent`       | "look at the world from here"        |
-| `MeshRendererComponent` | "draw this mesh with this material"  |
+| Component                   | What it says                          |
+| --------------------------- | ------------------------------------- |
+| `TransformComponent`        | where the entity is                   |
+| `CameraComponent`           | "look at the world from here"         |
+| `MeshRendererComponent`     | "draw this mesh with this material"   |
+| `DirectionalLightComponent` | "light the scene from this direction" |
+| `AmbientLightComponent`     | "add this much light everywhere"      |
+
+Without a light, the cube in the example below is drawn, but black: the shipped shaders add no light of their own.
 
 A **mesh** is a shape: its vertices and triangles. A **material** says how the shape looks: which shader colours it, and which colours, numbers and textures that shader reads. Both are [assets](../concepts/assets.md), so the component holds only a handle to each.
 
-> **Example:** this function loads a cube's mesh and material from `res`, then adds a camera and the cube. Call it from your project's `init`.
+> **Example:** this function loads a cube's mesh and material from `res`, then adds a camera, the cube and two lights. Call it from your project's `init`.
 >
 > ```rust
 > use std::path::Path;
 >
 > use pill_engine::*;
 > use pill_rendering::{
->     CameraComponent, Material, Mesh, MeshRendererComponent, TransformComponent,
+>     AmbientLightComponent, CameraComponent, DirectionalLightComponent, Material, Mesh,
+>     MeshRendererComponent, TransformComponent,
 > };
 >
-> // Loads the cube's mesh and material, then adds a camera and the cube.
+> // Loads the cube's mesh and material, then adds a camera, the cube and its lights.
 > fn build_scene(world: &mut World) -> Result<(), Box<dyn std::error::Error>> {
 >     // The shape and the look, both files under `res`.
 >     let cube_mesh = world.load_asset::<Mesh>("models/cube.obj")?;
@@ -76,11 +82,35 @@ A **mesh** is a shape: its vertices and triangles. A **material** says how the s
 >                 .build(),
 >         )
 >         .build()?;
+>
+>     // The light, shining down and away from the camera. A directional light
+>     // shines along its entity's forward axis (-Z), so the rotation aims it.
+>     let travel_direction = glam::Vec3::new(-0.5, -0.6, -1.0).normalize();
+>     let rotation = glam::Quat::from_rotation_arc(glam::Vec3::NEG_Z, travel_direction);
+>     world
+>         .create_entity()
+>         .with(TransformComponent {
+>             rotation: rotation.to_array(),
+>             ..Default::default()
+>         })
+>         .with(DirectionalLightComponent {
+>             color: [1.0, 0.97, 0.92],
+>             intensity: 3.0,
+>             casts_shadows: true,
+>         })
+>         .build()?;
+>
+>     // A little light from every direction, so the faces turned away from
+>     // the light are dark, not black.
+>     world
+>         .create_entity()
+>         .with(AmbientLightComponent { color: [1.0; 3], intensity: 0.05 })
+>         .build()?;
 >     Ok(())
 > }
 > ```
 >
-> The `cube` example (`examples/cube/cube_rust`) is this project, complete, with the mesh and material files.
+> The `cube` example (`examples/cube/cube_rust`) is this project, complete, with the mesh and material files. It depends on `glam` for the light's rotation.
 
 That is all the rendering code a project needs. To move the cube, change its `TransformComponent` in a system. The renderer draws the new position in the same update.
 
@@ -239,13 +269,32 @@ A material created in code has no file and no guid, so a scene cannot save a ref
 
 To change a material while the project runs, change it through its handle (`assets.get_mut(red)`). Every entity that uses it changes in the same update.
 
-## Why does adding a light not change the picture?
+## How do I light a scene?
 
-Because the shipped shaders keep their lights inside the shader. The PBR shader lights every surface with three fixed directional lights and a flat ambient term. There are no shadows and no image-based lighting yet.
+Add entities with light components. A scene is lit only by the lights it declares: with none, every lit surface is drawn black.
 
-`DirectionalLightComponent` exists: the editor shows it and scenes save it. But no shipped pass reads it, so it changes nothing you see. The development host warns about it: `entities carry a render component the active renderer does not draw; it has no effect on the picture`.
+| Component                   | What it adds                                                       | Its fields                                   |
+| --------------------------- | ------------------------------------------------------------------ | -------------------------------------------- |
+| `DirectionalLightComponent` | light from one direction, like the sun, on the faces turned to it  | `color`, `intensity`, `casts_shadows`        |
+| `AmbientLightComponent`     | a flat fill light every surface gets, whichever way it faces       | `color`, `intensity`                         |
 
-To light a scene differently today, write your own shader (see [How do I write my own shader?](#how-do-i-write-my-own-shader)).
+**How do I aim a directional light?** By rotating its entity. A directional light has no position: it shines along its entity's forward axis, `-Z` turned by the rotation, the same axis a camera looks down. Its translation changes nothing. [What do I need to put something on screen?](#what-do-i-need-to-put-something-on-screen) shows a light aimed with `glam::Quat::from_rotation_arc`.
+
+The rules:
+
+- **Up to four directional lights count**, in entity order. A fifth and more are ignored, and the log says so once: `the scene declares more directional lights than the light block holds; the extra lights are ignored`.
+- **Ambient lights add up** into one fill light. `AmbientLightComponent::default()` has an `intensity` of `0.0`, so it adds nothing until you set one.
+- **Changes show in the same update.** Change a light's components from a system, or its fields in the Inspector, and the next picture uses the new values.
+
+> **Example:** a day-night cycle. A system turns the sun entity's rotation a little every update, and lowers its `intensity` as it sinks below the horizon. Raising the ambient light's `intensity` at night keeps the scene from going fully black.
+
+**Which shaders use the lights?** The PBR shader, the simple pipeline's default lit shader and the built-in lit materials. An unlit shader, such as the one in [How do I write my own shader?](#how-do-i-write-my-own-shader), ignores them. Your own shader can read them too: `#include "common.hlsl"`, which declares them as `lights`, at group 0, binding 1, and keep `engine_parameters` on in its `.meta`. The software renderer reads the same lights.
+
+**What is not there yet:**
+
+- **No point or spot lights.** Directional and ambient lights are the only kinds.
+- **No shadow maps.** Shadows come only from hardware ray tracing: with the GPU renderer's `ray_tracing` [build option](../advanced/project_settings.md#what-are-build-options) on a GPU that supports it, the PBR shader draws traced shadows from the first directional light, whatever its `casts_shadows` says.
+- **No image-based lighting.** A sky does not light the scene. The ambient light is one flat colour.
 
 ## How do I add a sky?
 
@@ -334,7 +383,7 @@ You can pick one of these pipelines:
 | PBR (the default)  | nothing to do                                           | lit meshes, bloom, tone mapping, colour grade                        |
 | simple             | build a one-pass chain on the simple shader, then `set_pipeline` | one lit pass straight to the window, no post-processing     |
 | built-in           | `RenderingManager::clear()`                             | one pass that draws every material through its own shader            |
-| your own           | build `RenderPass` and `RenderingPipeline` assets       | anything; see [How rendering works](../../engine_guide/rendering/rendering.md) |
+| your own           | build `RenderPass` and `RenderingPipeline` assets       | anything; see [Rendering overview](../../engine_guide/rendering/rendering_overview.md) |
 
 > **Example:** the simple pipeline is one geometry pass that writes the window. The renderer ships its shader; the project builds the pass and the chain around it, then hands the chain to the resource.
 >
@@ -521,7 +570,7 @@ fn show_up_vectors(
 
 - `DebugDraw` also draws boxes (`aabb`), circles, spheres, arrows and text labels (`label_world`, `label_screen`).
 - `DebugStyle` sets the colour, whether meshes in front hide the line (`depth_test`, on by default) and how long it stays (`lifetime`).
-- Debug drawing is always on in the development host. In a shipping or browser build it starts as `engine.debug_draw` in `project_settings.yaml` says (off when absent), and `set_enabled` switches it while the project runs.
+- Debug drawing is always on in the development host. In a shipping or web build it starts as `engine.debug_draw` in `project_settings.yaml` says (off when absent), and `set_enabled` switches it while the project runs.
 
 ## Why can't I see my object?
 
@@ -535,6 +584,8 @@ Check these, in order:
 | the object is missing                | the material loaded before its shader, so it fell back to the built-in shader                 |
 | the object is missing                | it is behind the camera, closer than `near` or further than `far`                             |
 | you see through parts of it          | you are looking at the back of its triangles, which are not drawn                             |
+| it is black                          | the scene has no light, or its lights have no `intensity` (an `AmbientLightComponent` starts at `0.0`) |
+| the side facing away from the light is black | the scene has a directional light but no ambient light                                 |
 | it glows white                       | it is a new material: set `pbr_emissive` to black                                             |
 | its texture is white                 | the material loaded before the texture                                                        |
 
@@ -552,7 +603,7 @@ host:
 | What                                                     | Where                                                              |
 | -------------------------------------------------------- | ------------------------------------------------------------------ |
 | `CameraComponent`                                        | `pill_renderer_api`, `components/camera.rs`                        |
-| `MeshRendererComponent`, `DirectionalLightComponent`     | `pill_rendering`, `components/`                         |
+| `MeshRendererComponent`, `DirectionalLightComponent`, `AmbientLightComponent` | `pill_rendering`, `components/`    |
 | `Mesh`, `Texture`, `Shader`, `Material`                  | `pill_rendering`, `assets/`                             |
 | `RenderPass`, `RenderingPipeline`                        | `pill_rendering`, `assets/render_pass.rs`, `assets/rendering_pipeline.rs` |
 | `RenderingManager`                                       | `pill_rendering`, `rendering_manager.rs`                |
@@ -571,4 +622,4 @@ host:
 - [Assets](../concepts/assets.md): handles, guids and `.meta` files.
 - [Systems](../concepts/systems.md): the phases, and where `rendering` runs among them.
 - [Profiling](../advanced/profiling.md): measuring how long rendering takes.
-- [How rendering works](../../engine_guide/rendering/rendering.md): the renderer from the inside, for engine developers.
+- [Rendering overview](../../engine_guide/rendering/rendering_overview.md): the renderers from the inside, for engine developers.

@@ -53,7 +53,8 @@ export const guideSidebarItems: DefaultTheme.SidebarItem[] = [
         "collapsed": false,
         "items": [
           { "text": "Build configurations", "link": "/guide/user_guide/advanced/build_configurations" },
-          { "text": "Profiling", "link": "/guide/user_guide/advanced/profiling" }
+          { "text": "Profiling", "link": "/guide/user_guide/advanced/profiling" },
+          { "text": "Project settings", "link": "/guide/user_guide/advanced/project_settings" }
         ]
       },
       { "text": "Help", "link": "/guide/user_guide/help/help" }
@@ -72,17 +73,6 @@ export const guideSidebarItems: DefaultTheme.SidebarItem[] = [
           { "text": "Engine crates", "link": "/guide/engine_guide/levels/engine" },
           { "text": "Extensions", "link": "/guide/engine_guide/levels/extensions" },
           { "text": "Modules", "link": "/guide/engine_guide/levels/modules" },
-          { "text": "Rendering", "link": "/guide/engine_guide/levels/rendering" },
-          { "text": "User interface", "link": "/guide/engine_guide/levels/user_interface" },
-          {
-            "text": "Frontends",
-            "collapsed": false,
-            "items": [
-              { "text": "Frontends", "link": "/guide/engine_guide/levels/frontends/frontends" },
-              { "text": "pill_standalone", "link": "/guide/engine_guide/levels/frontends/pill_standalone" },
-              { "text": "pill_web", "link": "/guide/engine_guide/levels/frontends/pill_web" }
-            ]
-          },
           {
             "text": "Hosting",
             "collapsed": false,
@@ -143,17 +133,41 @@ export const guideSidebarItems: DefaultTheme.SidebarItem[] = [
         "text": "Rendering",
         "collapsed": false,
         "items": [
-          { "text": "How rendering works", "link": "/guide/engine_guide/rendering/rendering" }
+          { "text": "Rendering overview", "link": "/guide/engine_guide/rendering/rendering_overview" },
+          { "text": "Why rendering is split into crates and renderers", "link": "/guide/engine_guide/rendering/renderers_split" },
+          { "text": "How each update is drawn", "link": "/guide/engine_guide/rendering/frame_drawing" },
+          { "text": "The GPU renderer", "link": "/guide/engine_guide/rendering/renderer" },
+          { "text": "The software renderer", "link": "/guide/engine_guide/rendering/software_renderer" },
+          { "text": "Rendering resources", "link": "/guide/engine_guide/rendering/rendering_resources" },
+          { "text": "Surfaces and overlays", "link": "/guide/engine_guide/rendering/surfaces_and_overlays" },
+          { "text": "User interface", "link": "/guide/engine_guide/rendering/user_interface" }
+        ]
+      },
+      {
+        "text": "Configurations",
+        "collapsed": false,
+        "items": [
+          { "text": "Build configurations", "link": "/guide/engine_guide/configurations/build_configurations" },
+          { "text": "Project settings", "link": "/guide/engine_guide/configurations/project_settings" },
+          { "text": "Environment variables", "link": "/guide/engine_guide/configurations/environment_variables" },
+          {
+            "text": "Targets",
+            "collapsed": false,
+            "items": [
+              { "text": "Frontends", "link": "/guide/engine_guide/configurations/targets/frontends" },
+              { "text": "Standalone builds", "link": "/guide/engine_guide/configurations/targets/standalone_target" },
+              { "text": "Web builds", "link": "/guide/engine_guide/configurations/targets/web_target" },
+              { "text": "Embedded device builds", "link": "/guide/engine_guide/configurations/targets/embedded_device_target" }
+            ]
+          }
         ]
       },
       {
         "text": "Other",
         "collapsed": false,
         "items": [
-          { "text": "Build configurations", "link": "/guide/engine_guide/other/build_configurations" },
           { "text": "Containers across Pill", "link": "/guide/engine_guide/other/containers_across_pill" },
           { "text": "Dynamic data", "link": "/guide/engine_guide/other/dynamic_data" },
-          { "text": "Environment variables", "link": "/guide/engine_guide/other/environment_variables" },
           { "text": "How gizmos are drawn", "link": "/guide/engine_guide/other/gizmos_rendering" },
           { "text": "Profiling", "link": "/guide/engine_guide/other/profiling" }
         ]

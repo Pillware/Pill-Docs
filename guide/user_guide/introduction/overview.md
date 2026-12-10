@@ -174,8 +174,6 @@ build_binary_name: "CubeRust"
 version: "0.1.0"
 
 modules:
-  pill_rendering:
-    enabled: true
   pill_renderer:
     enabled: true
 ```

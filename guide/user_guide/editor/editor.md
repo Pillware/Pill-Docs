@@ -33,22 +33,56 @@ export PROJECT_PATH="../examples/my_project"
 
 ## How do I run the editor in the browser?
 
-Build the browser version with the web build script, then serve the output folder over HTTP.
+Build the web version with `pill.py run --web --editor`, which writes it to your project's `build/web` folder. Then serve that folder over HTTP.
 
 ```powershell
-python devops/tools/build_web.py --dev --editor examples/my_project
+python devops/tools/pill.py run examples/my_project --web --editor
 python -m http.server 8000 -d examples/my_project/build/web
 ```
 ```cmd
-python devops/tools/build_web.py --dev --editor examples/my_project
+python devops/tools/pill.py run examples/my_project --web --editor
 python -m http.server 8000 -d examples/my_project/build/web
 ```
 ```bash
-python devops/tools/build_web.py --dev --editor examples/my_project
+python devops/tools/pill.py run examples/my_project --web --editor
 python -m http.server 8000 -d examples/my_project/build/web
 ```
 
-Open `http://localhost:8000` in a browser that supports WebGPU. The browser version supports Rust projects only, and it has no hot reload.
+Open `http://localhost:8000` in a browser that supports WebGPU. The web version supports Rust projects only, and it has no hot reload.
+
+## How do I edit my project's settings in the editor?
+
+Open the **Project Settings** tab. It lists every setting your project, the engine, the host, the editor and the loaded modules declare, with the value in effect and where that value came from: the default, `project_settings.yaml`, `project_settings.local.yaml`, an environment variable, an embedded device config, or one of your build targets.
+
+An edit does not change what the run uses until the file it writes is re-read, but the tab always shows the resolved value, so a write to a build target shows the value a shipped build would use.
+
+### Where does an edit land?
+
+Pick a **layer** at the top of the tab. A layer is one of:
+
+| Layer                        | What it edits                                                          |
+| ---------------------------- | ---------------------------------------------------------------------- |
+| `project_settings.yaml`      | the file's own settings, which a development run reads                 |
+| `<frontend>.general`         | the settings every build of that frontend shares                       |
+| `<frontend>.<name>`          | one named build target                                                 |
+
+Each layer is offered twice: once for `project_settings.yaml` and once for the local override, which is marked `(local)` and never commits. `Set` writes the row's value into the picked layer, and `Reset` removes the key from that layer's file. Both keep every other byte of the file: comments, blank lines and key order.
+
+A capability row - what an embedded device's processor can draw - is read-only, and its source reads `embedded_device <name>`.
+
+### How do I manage build targets?
+
+The **Build targets** section lists the targets the picked file holds, grouped by frontend. Each row has:
+
+- an **embedded device config** picker, on an embedded device target, listing the folders under `modules/frontends/pill_embedded/res/embedded_device_configs/`
+- a **rename** control, which keeps everything inside the target
+- a **delete** control, which takes the comment above the target with it
+
+A name field under each frontend adds a target with nothing in it: it uses the frontend's shared settings until a row writes into it.
+
+Every settings edit is one undo step, so `Ctrl+Z` puts the file back byte for byte.
+
+The web version of the editor shows the same rows read-only: it has no project file to write, so every settings write verb is refused there.
 
 ## Where does the editor keep its settings?
 

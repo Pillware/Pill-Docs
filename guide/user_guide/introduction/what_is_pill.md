@@ -36,7 +36,7 @@ The whole engine is yours to read, break, fix and ship.
 - **Tiny builds.** Around 1 MB.
 - **Streaming.** Data loaded only when it's needed.
 - **Fast startup.** Large projects open in seconds.
-- **Embedded devices.** Down to ESP32-class microcontrollers with 0.5 MB of RAM.
+- **Embedded devices.** Down to ESP32-class embedded devices with 0.5 MB of RAM.
 - **A secret ingredient.** Maybe someday.
 
 ## The community

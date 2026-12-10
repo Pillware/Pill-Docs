@@ -6,7 +6,7 @@ The editor's UI is **one egui pass per update**, run by a hot-reloadable module,
 
 The executable and the shell never call each other. They exchange **plain data** through world resources whose types live in the shared `pill_editor_core` DLL: `EguiShellInput` goes in, and `EguiShellFrame` comes out. Every piece of UI state that must outlive one pass, such as the egui context, the dock layout and an open dialog, lives in one resource from that DLL, `EguiShellState`. That is why you can hot reload or hot patch the shell while its tabs, windows and selection stay on screen.
 
-This page is for engine developers who change the editor's UI. It assumes you have read [How the editor works](editor_implementation.md), at least Stages 2, 3 and 8, and [User interface, Stage 8](../levels/user_interface.md#stage-8-how-is-the-editor-s-ui-different). Those pages name the parts. This page explains what happens inside them, and which rules shell code must follow.
+This page is for engine developers who change the editor's UI. It assumes you have read [How the editor works](editor_implementation.md), at least Stages 2, 3 and 8, and [How is the editor's UI different?](../rendering/user_interface.md#how-is-the-editor-s-ui-different). Those pages name the parts. This page explains what happens inside them, and which rules shell code must follow.
 
 ## At a glance
 
@@ -446,7 +446,7 @@ The overlay is where the UI's pixels go. Its mode decides whether the scene can 
 | -------------------- | ------------ | --------------------------------------------------------------------------------------------------------------- | ------------ | ----------------------------------------------------- |
 | `Composition`        | Windows      | A DirectComposition visual on a topmost target over the main window; wgpu draws into it through `SurfaceTargetUnsafe::CompositionVisual` (DX12 only) | Yes          | The default on Windows                                |
 | `Floating`           | Linux (X11)  | A separate undecorated window, transparent, ignoring the pointer, kept over the client area and shown only while the editor has focus | Yes          | The default on Linux                                  |
-| `Window`             | Every platform | The main window's own surface; the child windows sit above it                                                 | No           | `PILL_EDITOR_NO_OVERLAY=1`, or the overlay was refused |
+| `Window`             | Every platform | The main window's own surface; the child windows sit above it                                                 | No           | `editor.ui_overlay: false`, or the overlay was refused |
 
 **Why DirectComposition on Windows?** A normal swapchain on the main window cannot be transparent over a child window. A composition visual on a topmost target can: the desktop compositor blends it above every child surface, pixel by pixel. The composition device is created only in the executable, through the `windows` crate. If a shared DLL created it, every hot patch of that DLL would import `dcomp.dll`.
 
@@ -507,7 +507,8 @@ The editor draws an update only when something asks for one; [How the editor wor
 - **egui's own repaint request.** `frame_from_output` takes the earliest `repaint_delay` any viewport asked for, ignoring egui's "never" value, and stores it in `repaint_after`. The executable only checks whether a request was made, so a delayed request is drawn at once.
 - **A changed snapshot.** The executable compares each new `EditorSnapshot` with the last one field by field. Its `frame_index` and the console's lines are left out, so an idle editor whose console is filling does not draw every update; the 250 ms idle poll draws those lines instead.
 
-`PILL_EDITOR_CONTINUOUS_REDRAW=1` draws every update, which is what you want when you measure the shell's cost.
+`editor.continuous_redraw: true` draws every update, which is what you want when you measure the shell's cost. The
+editor reads it before its first window, so it applies at the next start.
 
 ---
 
@@ -608,7 +609,7 @@ Because the record lives in the shared DLL, a reloaded shell finds the theme alr
 
 **Colours** always come from the theme. Shell code asks for a role, such as `style::text()`, `style::panel()` or `style::accent()`, and never writes a colour value. `test_coding_standards.py` refuses `Color32::` literals in the editor's UI code, apart from a short list of places whose job is colour maths. The dock's look comes from `style::dock_style`, and `style::play_tint` tints the menu bar and the tab bars while a play session runs, more strongly while it is paused.
 
-[User interface, Stage 6](../levels/user_interface.md#stage-6-how-do-themes-work) explains the `.theme` files themselves and the path rules for `res/editor/`.
+[How do themes work?](../rendering/user_interface.md#how-do-themes-work) explains the `.theme` files themselves and the path rules for `res/editor/`.
 
 ---
 
@@ -629,7 +630,7 @@ The scene keeps rendering behind the panel, because nothing else in the update d
 
 ---
 
-## How does the browser editor differ?
+## How does the web editor differ?
 
 `pill_web_editor` runs the same shell code against the same boundary types, so the tabs look and behave the same. What changes is everything the executable does around the pass:
 
@@ -687,7 +688,7 @@ The scene keeps rendering behind the panel, because nothing else in the update d
 | Presenting, placing the views, pop-out windows, safe mode     | `modules/editor/pill_editor/src/runner/windows.rs`                                        |
 | The overlay surface and DirectComposition                     | `modules/editor/pill_editor/src/overlay.rs`                                               |
 | Asset previews into the shell's context                       | `modules/editor/pill_editor/src/runner/assets_pipeline.rs`                                |
-| The browser editor                                            | `modules/editor/pill_web_editor/src/lib.rs`                                               |
+| The web editor                                                | `modules/editor/pill_web_editor/src/lib.rs`                                               |
 | The egui-state and colour checks                              | `devops/tests/test_coding_standards.py`                                                   |
 
 ## Which log lines show what the UI did?
@@ -714,6 +715,6 @@ All of them are logged under `engine::editor`.
 
 - [How the editor works](editor_implementation.md): the editor's parts, its update phases, commands and undo.
 - [Extending the editor](extending_editor.md): editor modules, module panels and their liveness markers.
-- [User interface](../levels/user_interface.md): egui in Pill, the project's UI and the theme files.
+- [User interface](../rendering/user_interface.md): egui in Pill, the project's UI and the theme files.
 - [Hot reloading](../levels/hosting/hot_reloading.md) and [Hot function patching](../levels/hosting/hot_function_patching.md): what a reload keeps, and how a single function is replaced.
 - [Editor inside the engine](editor.md): building and running the editor, and its environment variables.
