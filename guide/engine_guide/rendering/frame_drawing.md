@@ -46,17 +46,17 @@ At the end of every update, after every project system and every script. It is d
 
 The system reads:
 
-| From the world                                    | Used for                                                           |
-| ------------------------------------------------- | ------------------------------------------------------------------ |
-| `AssetManager`                                    | resolving meshes, materials and the pipeline                       |
-| `RenderingManager`                                | the selected pipeline and the appended pipelines                   |
-| `Time`                                            | this update's duration                                             |
-| `SurfaceCameras`                                  | cameras bound to surfaces, and the grid switch                     |
-| `DebugDraw`                                       | the debug lines, labels and gizmo handles systems drew             |
-| `SelectionOutlines`, `SnapshotRequests`, `EditorIcons` | the editor's outlines, picks and previews, and scene icons    |
-| `UiFrameSlot`                                     | the UI the project published this update                           |
-| `RayTracedShadows`, `RayTracedReflections`        | whether the project asks for traced shadows and reflections        |
-| cameras, drawables, directional and ambient lights | queries over their components                                     |
+| From the world                                         | Used for                                                    |
+| ------------------------------------------------------ | ----------------------------------------------------------- |
+| `AssetManager`                                         | resolving meshes, materials and the pipeline                |
+| `RenderingManager`                                     | the selected pipeline and the appended pipelines            |
+| `Time`                                                 | this update's duration                                      |
+| `SurfaceCameras`                                       | cameras bound to surfaces, and the grid switch              |
+| `DebugDraw`                                            | the debug lines, labels and gizmo handles systems drew      |
+| `SelectionOutlines`, `SnapshotRequests`, `EditorIcons` | the editor's outlines, picks and previews, and scene icons  |
+| `UiFrameSlot`                                          | the UI the project published this update                    |
+| `RayTracedShadows`, `RayTracedReflections`             | whether the project asks for traced shadows and reflections |
+| cameras, drawables, directional and ambient lights     | queries over their components                               |
 
 A world missing the render frame resource or the asset store is not an error. The system returns, and nothing is drawn.
 
@@ -64,21 +64,23 @@ A world missing the render frame resource or the asset store is not an error. Th
 
 Everything a renderer needs for one update, as plain values.
 
-| Field                                         | What it holds                                                                                 |
-| --------------------------------------------- | --------------------------------------------------------------------------------------------- |
-| `instances`                                   | one entry per drawable entity: its entity, transform, mesh key, material key and rendering order |
-| `passes`, `chain_source`, `chain_generation`  | the pass chain, what it was resolved from, and a counter that moves each time it is resolved  |
-| `append_passes`                               | passes other owners added after the chain, each with the surfaces it runs on                  |
-| `surface_views`                               | the camera each surface draws through this update                                              |
-| `lights`                                      | the light block: up to four directional lights and the summed ambient light                   |
-| `seconds`, `delta_seconds`, `sequence`        | the frame's own clock and the update's number, for shaders that animate                       |
-| `debug`                                       | debug lines, labels and gizmo shapes                                                          |
-| `outlines`                                    | the entities to outline, and the outline colour                                               |
-| `editor_views`, `grid_cell_size`              | the surfaces the editor looks through, and the scene grid's spacing                           |
-| `snapshot_requests`                           | the picks and previews the editor asked for                                                   |
-| `icon_sheet`, `icon_quads`                    | the editor's scene icons                                                                      |
-| `ray_traced_shadows`, `ray_traced_reflections` | the project's ray tracing switches                                                           |
-| `ui`                                          | the UI draw lists and the textures they sample                                                |
+| Field                                          | What it holds                                                                                    |
+| ---------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| `instances`                                    | one entry per drawable entity: its entity, transform, mesh key, material key and rendering order |
+| `passes`, `chain_source`, `chain_generation`   | the pass chain, what it was resolved from, and a counter that moves each time it is resolved     |
+| `append_passes`                                | passes other owners added after the chain, each with the surfaces it runs on                     |
+| `surface_views`                                | the camera each surface draws through this update                                                |
+| `lights`                                       | the light block: up to four directional lights and the summed ambient light                      |
+| `seconds`, `delta_seconds`, `sequence`         | the frame's own clock and the update's number, for shaders that animate                          |
+| `debug`                                        | debug lines, labels and gizmo shapes                                                             |
+| `outlines`                                     | the entities to outline, and the outline colour                                                  |
+| `editor_views`, `grid_cell_size`               | the surfaces the editor looks through, and the scene grid's spacing                              |
+| `snapshot_requests`                            | the picks and previews the editor asked for                                                      |
+| `icon_sheet`, `icon_quads`                     | the editor's scene icons                                                                         |
+| `ray_traced_shadows`, `ray_traced_reflections` | the project's ray tracing switches                                                               |
+| `sky`                                          | the material the scene's sky draws with, plus the panorama and appearance that material gives    |
+| `post_processing`                              | the scene's post-processing materials, each matched to a running pass by the shader both name    |
+| `ui`                                           | the UI draw lists and the textures they sample                                                   |
 
 The render frame is a world resource, so it outlives any one renderer. [Why rendering is split into crates and renderers](renderers_split.md#what-must-the-render-frame-never-hold) explains why it holds keys and `BTreeMap`s rather than handles and `HashMap`s.
 
@@ -101,17 +103,17 @@ Resolving walks the pipeline's entries:
 
 1. **An entry switched off in the pipeline is skipped.** So is a pass asset switched off itself (`RenderPass.enabled`), which hides it from every pipeline that names it.
 2. **A pass handle that no longer resolves is skipped.** One warning names how many were skipped.
-3. **A pass that names a material takes the material's shader, parameters and textures**, then the pass's own values on top. The renderer only ever sees one plain pass, so it never has to look a material up for a pass.
+3. **A pass keeps its own shader, parameters and textures.** A pass that names no shader leaves the field empty, and the renderer draws each instance through its own material's shader.
 4. **The passes are sorted by `settings.order`.** The sort is stable, so passes with the same order keep the pipeline's order.
 5. **A chain whose surface pass is not the single last pass is reported once**, because only the last pass's writes reach the window.
 
 Three cases fall back:
 
-| Situation                                      | The chain                                                                        |
-| ---------------------------------------------- | -------------------------------------------------------------------------------- |
-| no pipeline selected                           | the **built-in chain**: one geometry pass with no shader, writing the surface   |
-| the selected pipeline no longer resolves       | the built-in chain, with a warning                                               |
-| every pass of the pipeline is switched off     | an empty chain, which asks for a cleared picture and nothing else                |
+| Situation                                  | The chain                                                                     |
+| ------------------------------------------ | ----------------------------------------------------------------------------- |
+| no pipeline selected                       | the **built-in chain**: one geometry pass with no shader, writing the surface |
+| the selected pipeline no longer resolves   | the built-in chain, with a warning                                            |
+| every pass of the pipeline is switched off | an empty chain, which asks for a cleared picture and nothing else             |
 
 The built-in chain draws every instance through its own material's shader. That is the chain the software renderer runs when a project selects nothing. The GPU renderer installs the PBR pipeline when it registers, so a project that selects nothing runs the PBR chain there instead (see [The GPU renderer](renderer.md#what-is-the-default-pbr-chain)).
 
@@ -146,11 +148,11 @@ Into the **light block**: a fixed-size value every lit shader reads, filled from
 
 The block's fields:
 
-| Field              | What it holds                                                              |
-| ------------------ | -------------------------------------------------------------------------- |
-| `directional[4]`   | per light: the direction toward the light, intensity, colour, `casts_shadows` |
-| `ambient`          | the summed ambient colour and intensity                                    |
-| `counts`           | how many of the four directional lights are live                           |
+| Field            | What it holds                                                                 |
+| ---------------- | ----------------------------------------------------------------------------- |
+| `directional[4]` | per light: the direction toward the light, intensity, colour, `casts_shadows` |
+| `ambient`        | the summed ambient colour and intensity                                       |
+| `counts`         | how many of the four directional lights are live                              |
 
 A directional light shines along its entity's forward axis, which is `-Z` turned by the entity's rotation. Shading needs the direction toward the light, so the block stores the entity's `+Z` axis. A rotation that is not finite, or has no length, reads as no rotation at all.
 
@@ -177,18 +179,18 @@ These rules are what a pass chain means. Both renderers follow them, so a chain 
 
 **Three kinds of pass:**
 
-| Kind         | What it draws                                                                   | Typical use                     |
-| ------------ | ------------------------------------------------------------------------------- | ------------------------------- |
-| `Geometry`   | the scene's meshes                                                              | the lit scene                   |
-| `Fullscreen` | one triangle over the whole target; its shader reads earlier pictures           | bloom, tonemapping, any post-processing |
-| `Skybox`     | one triangle at the far plane, depth-tested, so it shows only where no mesh drew | the sky                        |
+| Kind         | What it draws                                                                    | Typical use                             |
+| ------------ | -------------------------------------------------------------------------------- | --------------------------------------- |
+| `Geometry`   | the scene's meshes                                                               | the lit scene                           |
+| `Fullscreen` | one triangle over the whole target; its shader reads earlier pictures            | bloom, tonemapping, any post-processing |
+| `Sky`        | one triangle at the far plane, depth-tested, so it shows only where no mesh drew | the sky                                 |
 
 **Where a pass writes and what it reads:**
 
 - A pass writes either the **surface** (`PassTarget::Surface`) or a named **offscreen target**. A later pass reads an offscreen target through its `inputs`, a map from the shader's texture slot to the target's name.
 - The input name `depth` (`DEPTH_INPUT`) means the surface's depth buffer, not a colour target.
 - A pass should read only targets an earlier pass wrote. The GPU renderer refuses a pass that reads its own output, or a later pass's, instead of binding whatever that target happens to hold.
-- Only a fullscreen pass may draw at a smaller size (`target_scale`). Geometry and skybox passes share the surface's depth buffer, so they must match its size.
+- Only a fullscreen pass may draw at a smaller size (`target_scale`). Geometry and sky passes share the surface's depth buffer, so they must match its size.
 
 **Clearing:**
 
@@ -205,13 +207,13 @@ These rules are what a pass chain means. Both renderers follow them, so a chain 
 
 **Where the two renderers differ:**
 
-| Question                                  | GPU renderer                                                                 | Software renderer                                                         |
-| ----------------------------------------- | ---------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
-| Which instances does a geometry pass draw? | the runs whose shader is the pass's shader; a pass with no shader draws all of them | every instance                                                   |
-| Which fullscreen shaders run?             | any shader the asset store holds                                             | only shaders it has generated code for; any other fullscreen pass is skipped |
-| Which pass kinds run?                     | all three                                                                    | those the software renderer config allows                                           |
-| Draw order after the chain                | overlay, then UI                                                             | UI, then debug lines and labels                                            |
-| How many surfaces                         | as many as the frontend attaches                                             | one: the display                                                            |
+| Question                                   | GPU renderer                                                                        | Software renderer                                                            |
+| ------------------------------------------ | ----------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| Which instances does a geometry pass draw? | the runs whose shader is the pass's shader; a pass with no shader draws all of them | every instance                                                               |
+| Which fullscreen shaders run?              | any shader the asset store holds                                                    | only shaders it has generated code for; any other fullscreen pass is skipped |
+| Which pass kinds run?                      | all three                                                                           | those the software renderer config allows                                    |
+| Draw order after the chain                 | overlay, then UI                                                                    | UI, then debug lines and labels                                              |
+| How many surfaces                          | as many as the frontend attaches                                                    | one: the display                                                             |
 
 [The GPU renderer](renderer.md#which-instances-does-a-geometry-pass-draw) and [The software renderer](software_renderer.md) explain their halves.
 
@@ -239,6 +241,7 @@ A headless run calls `HeadlessRenderer::render` at the same point. It returns `S
 
 ## Where to read next
 
+- [Render passes](render_passes.md): what one pass is, and where the chain it belongs to is written down.
 - [Rendering resources](rendering_resources.md): the components, assets and lights the render frame is built from.
 - [The GPU renderer](renderer.md): what `render` does with the render frame on a GPU.
 - [The software renderer](software_renderer.md): what `render` does with it on a processor.

@@ -57,11 +57,11 @@ The editor keeps `preferences.yaml` in its state folder. Most rows apply as you 
 window is built or how the frame loop runs, so the editor reads them once, before its first window: a change takes
 effect at the next start.
 
-| Preference | Default | What it does |
-| --- | --- | --- |
-| `editor.continuous_redraw` | `false` | draws every frame, instead of only when something changed |
-| `editor.ui_overlay` | `true` | `false` draws the UI on the window's own surface, without the composition overlay |
-| `editor.detached_views` | `false` | opens every scene and game view in a top-level window instead of a child window |
+| Preference                 | Default | What it does                                                                      |
+| -------------------------- | ------- | --------------------------------------------------------------------------------- |
+| `editor.continuous_redraw` | `false` | draws every frame, instead of only when something changed                         |
+| `editor.ui_overlay`        | `true`  | `false` draws the UI on the window's own surface, without the composition overlay |
+| `editor.detached_views`    | `false` | opens every scene and game view in a top-level window instead of a child window   |
 
 The Preferences tab labels these three rows with `(restart)`.
 
@@ -136,7 +136,5 @@ The web frontend is `pill_web_editor`. It compiles the egui shell into the wasm 
 <p style="color: #f5c518; font-size: 2.5em; font-weight: bold; text-align: center;">🚧 UNDER CONSTRUCTION 🚧</p>
 
 The editor's design is still changing, so this guide does not document its architecture yet: the shell module and its reload contract, the shared editor core, the snapshot and command flow, the viewports and the scripted channel.
-
-Until it does, the most current description is in the repository's `AGENTS.md` (the `editor/pill_editor_core`, `editor/pill_editor_shell` and `editor/pill_editor` entries) and in the module headers of those crates.
 
 The editor is developed and tested on Windows. Its child-window viewports have not been tested on other systems.

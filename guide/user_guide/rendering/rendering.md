@@ -4,22 +4,22 @@
 
 Rendering turns your world into a picture. You never draw anything yourself. You describe the scene with components, and after your systems have run each update, the renderer reads those components and draws them.
 
-An entity is drawn when it has a `TransformComponent` and a `MeshRendererComponent`. The world also needs one entity with a `CameraComponent` to look through, and lights to see by: a scene is lit only by the light components it declares. Pill's GPU renderer, `pill_renderer`, is on in every windowed project and starts with a ready-made **PBR pipeline**: lit meshes, an optional sky, bloom, tone mapping and a final colour grade.
+An entity is drawn when it has a `TransformComponent` and a `MeshRendererComponent`. The world also needs one entity with a `CameraComponent` to look through, and lights to see by: a scene is lit only by the light components it declares. Pill's GPU renderer, `pill_renderer`, is on in every windowed project and starts with a ready-made **PBR pipeline**: lit meshes, an optional sky, bloom, tone mapping and a final colour grade. The last four are post-processing passes, and a scene that carries a `PostProcessingComponent` supplies the values each of them draws with.
 
 ## At a glance
 
-| You want...                             | Add or change                                                   |
-| --------------------------------------- | --------------------------------------------------------------- |
-| an object on screen                     | an entity with `TransformComponent` and `MeshRendererComponent` |
-| a point of view                         | an entity with `TransformComponent` and `CameraComponent`       |
-| light                                   | an entity with `DirectionalLightComponent`, aimed by its rotation, and one with `AmbientLightComponent` |
-| a shape                                 | a `Mesh` asset, from an `.obj` file                             |
-| a surface look                          | a `Material` asset, usually a `.material` file                  |
-| an image on a surface                   | a `Texture` asset, from a `.png`, `.jpg` or `.hdr` file         |
-| a sky                                   | a sky material, set on the default chain's skybox pass          |
-| a different look for the whole picture  | another pipeline, set on the `RenderingManager` resource        |
-| your own shading                        | an HLSL shader under `res`, named by a material                 |
-| lines and labels while debugging        | the `DebugDraw` resource                                        |
+| You want...                            | Add or change                                                                                           |
+| -------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| an object on screen                    | an entity with `TransformComponent` and `MeshRendererComponent`                                         |
+| a point of view                        | an entity with `TransformComponent` and `CameraComponent`                                               |
+| light                                  | an entity with `DirectionalLightComponent`, aimed by its rotation, and one with `AmbientLightComponent` |
+| a shape                                | a `Mesh` asset, from an `.obj` file                                                                     |
+| a surface look                         | a `Material` asset, usually a `.material` file                                                          |
+| an image on a surface                  | a `Texture` asset, from a `.png`, `.jpg` or `.hdr` file                                                 |
+| a sky                                  | a sky material on a SkyComponent                                                                        |
+| a different look for the whole picture | another pipeline, set on the `RenderingManager` resource                                                |
+| your own shading                       | an HLSL shader under `res`, named by a material                                                         |
+| lines and labels while debugging       | the `DebugDraw` resource                                                                                |
 
 The renderer's types come from the crate `pill_rendering`. Your project depends on it in its `Cargo.toml`, with `default-features = false`, the same way every example project does.
 
@@ -132,13 +132,13 @@ Every update has two halves: your code changes the world, then the renderer draw
 
 The camera entity's `TransformComponent` places it, and its `CameraComponent` says how it sees. A camera with no rotation looks along -Z. The renderer only draws perspective views.
 
-| Field          | Default  | What it does                                                      |
-| -------------- | -------- | ----------------------------------------------------------------- |
-| `enabled`      | `true`   | a disabled camera is never used                                   |
-| `priority`     | `0`      | when several cameras are enabled, the highest priority wins       |
-| `vertical_fov` | `60.0`   | vertical field of view, in degrees                                |
-| `near`         | `0.1`    | the closest distance that is drawn, in world units                |
-| `far`          | `1000.0` | the furthest distance that is drawn, in world units               |
+| Field          | Default  | What it does                                                |
+| -------------- | -------- | ----------------------------------------------------------- |
+| `enabled`      | `true`   | a disabled camera is never used                             |
+| `priority`     | `0`      | when several cameras are enabled, the highest priority wins |
+| `vertical_fov` | `60.0`   | vertical field of view, in degrees                          |
+| `near`         | `0.1`    | the closest distance that is drawn, in world units          |
+| `far`          | `1000.0` | the furthest distance that is drawn, in world units         |
 
 - **Several cameras:** the window shows the enabled camera with the highest `priority`. When two have the same priority, the one with the lower entity id wins, so the choice does not change from one update to the next.
 - **No enabled camera:** nothing is drawn. This is not an error, and the log does not report it as one.
@@ -149,11 +149,11 @@ The camera entity's `TransformComponent` places it, and its `CameraComponent` sa
 
 They are the three kinds of asset a drawn entity uses. Each comes from a file in `res`, or from your code.
 
-| Asset      | Files                          | Import settings in its `.meta`                                        |
-| ---------- | ------------------------------ | --------------------------------------------------------------------- |
-| `Mesh`     | `.obj`                         | `flip_v` and `calculate_tangents`, both `true` by default             |
+| Asset      | Files                           | Import settings in its `.meta`                                       |
+| ---------- | ------------------------------- | -------------------------------------------------------------------- |
+| `Mesh`     | `.obj`                          | `flip_v` and `calculate_tangents`, both `true` by default            |
 | `Texture`  | `.png`, `.jpg`, `.jpeg`, `.hdr` | `texture_type`: `Color` (default), `Normal`, `Equirect` or `Cubemap` |
-| `Material` | `.material`, written by Pill   | none: the file itself is the asset                                    |
+| `Material` | `.material`, written by Pill    | none: the file itself is the asset                                   |
 
 ### Which texture type should I use?
 
@@ -187,16 +187,16 @@ A material holds:
 
 The PBR shader reads these slots:
 
-| Slot                 | Kind               | What it does                                                                   |
-| -------------------- | ------------------ | ------------------------------------------------------------------------------ |
-| `pbr_base`           | colour parameter   | the base colour, multiplied with the `base_color` texture                      |
-| `pbr_roughness`      | number parameter   | 0 is mirror-smooth, 1 is fully matte; multiplied with the map's green channel  |
-| `pbr_metallic`       | number parameter   | 0 is non-metal, 1 is metal; multiplied with the map's blue channel             |
-| `pbr_emissive`       | colour parameter   | light the surface gives off, multiplied with the `emissive` texture            |
-| `base_color`         | texture (`Color`)  | the surface's colour                                                           |
-| `normal`             | texture (`Normal`) | small surface detail for the lighting                                          |
-| `metallic_roughness` | texture            | glTF layout: roughness in green, metallic in blue                              |
-| `emissive`           | texture (`Color`)  | where and in which colour the surface glows                                    |
+| Slot                 | Kind               | What it does                                                                  |
+| -------------------- | ------------------ | ----------------------------------------------------------------------------- |
+| `pbr_base`           | colour parameter   | the base colour, multiplied with the `base_color` texture                     |
+| `pbr_roughness`      | number parameter   | 0 is mirror-smooth, 1 is fully matte; multiplied with the map's green channel |
+| `pbr_metallic`       | number parameter   | 0 is non-metal, 1 is metal; multiplied with the map's blue channel            |
+| `pbr_emissive`       | colour parameter   | light the surface gives off, multiplied with the `emissive` texture           |
+| `base_color`         | texture (`Color`)  | the surface's colour                                                          |
+| `normal`             | texture (`Normal`) | small surface detail for the lighting                                         |
+| `metallic_roughness` | texture            | glTF layout: roughness in green, metallic in blue                             |
+| `emissive`           | texture (`Color`)  | where and in which colour the surface glows                                   |
 
 A texture slot you leave empty reads a plain white texture (a flat normal for `normal`). So with no textures, each parameter is used as it is.
 
@@ -273,10 +273,10 @@ To change a material while the project runs, change it through its handle (`asse
 
 Add entities with light components. A scene is lit only by the lights it declares: with none, every lit surface is drawn black.
 
-| Component                   | What it adds                                                       | Its fields                                   |
-| --------------------------- | ------------------------------------------------------------------ | -------------------------------------------- |
-| `DirectionalLightComponent` | light from one direction, like the sun, on the faces turned to it  | `color`, `intensity`, `casts_shadows`        |
-| `AmbientLightComponent`     | a flat fill light every surface gets, whichever way it faces       | `color`, `intensity`                         |
+| Component                   | What it adds                                                      | Its fields                            |
+| --------------------------- | ----------------------------------------------------------------- | ------------------------------------- |
+| `DirectionalLightComponent` | light from one direction, like the sun, on the faces turned to it | `color`, `intensity`, `casts_shadows` |
+| `AmbientLightComponent`     | a flat fill light every surface gets, whichever way it faces      | `color`, `intensity`                  |
 
 **How do I aim a directional light?** By rotating its entity. A directional light has no position: it shines along its entity's forward axis, `-Z` turned by the rotation, the same axis a camera looks down. Its translation changes nothing. [What do I need to put something on screen?](#what-do-i-need-to-put-something-on-screen) shows a light aimed with `glam::Quat::from_rotation_arc`.
 
@@ -294,39 +294,37 @@ The rules:
 
 - **No point or spot lights.** Directional and ambient lights are the only kinds.
 - **No shadow maps.** Shadows come only from hardware ray tracing: with the GPU renderer's `ray_tracing` [build option](../advanced/project_settings.md#what-are-build-options) on a GPU that supports it, the PBR shader draws traced shadows from the first directional light, whatever its `casts_shadows` says.
-- **No image-based lighting.** A sky does not light the scene. The ambient light is one flat colour.
+- **No image-based lighting on the meshes' own shaders, apart from the sky.** A sky lights the scene: the panorama's average radiance, scaled by the material's `sky_exposure` and `sky_tint`, joins the ambient term, and the ray-traced path lights per pixel from the panorama. There is no per-pixel image-based lighting outside that path.
 
 ## How do I add a sky?
 
-Give the default pipeline a **sky material**: a material whose shader is one of the two sky shaders, with a sky texture in its `sky` slot. The sky is drawn only where no mesh was drawn.
+Put a **`SkyComponent`** on an entity, naming a **sky material**: a material whose shader is one of the two sky shaders, with a panorama in its `sky` slot. The default chain already holds an enabled sky pass that names the equirect shader, so nothing has to be switched on first, and the sky is drawn only where no mesh was drawn.
 
 1. Import a panorama, usually an `.hdr` file, with the texture type `Equirect`.
-2. Write a material that names the equirect sky shader and the texture:
+2. Write a material that names the equirect sky shader and the texture, or copy the shipped `materials/pill.pbr.material.sky` and add your panorama to it:
 
     ```yaml
     format_version: 1
     asset_type: pill_rendering::assets::Material
     guid: 7d3e1f0a9b8c4d2e6f1a3b5c7d9e0f12
     asset:
-      shader: 5628c9e4d9278fec79998a7adab65bc3   # the equirect sky shader
+      shader: 79ad2e2929813e8532c45794157f79d4   # the equirect sky shader
       textures:
         sky: <the guid in your .hdr file's .meta>
       parameters:
-        skybox_tint:
+        sky_tint:
           Color: [1.0, 1.0, 1.0]
-        skybox_exposure:
+        sky_exposure:
           Scalar: 1.0
-        skybox_rotation:
+        sky_rotation:
           Scalar: 0.0   # degrees
       rendering_order: 255
     ```
 
-3. Load the texture, then the material, and give the material to the chain's skybox pass:
+3. Load the texture, then the material, and give the material to an entity's component:
 
     ```rust
-    use pill_rendering::{
-        Material, PassKind, RenderPass, RenderingPipeline, Texture, TextureImportSettings, TextureType,
-    };
+    use pill_rendering::SkyComponent;
 
     assets.import(
         AssetImport::<Texture>::new("textures/sky.hdr", MetadataPolicy::CreateIfMissing)
@@ -338,28 +336,55 @@ Give the default pipeline a **sky material**: a material whose shader is one of 
         .import_standalone::<Material>(Path::new("materials/sky.material"))?
         .handle;
 
-    // The default chain is installed under this asset name. Its skybox pass
-    // draws nothing until it has a material.
-    let chain = assets
-        .handle_by_name::<RenderingPipeline>("pill.pbr.pipeline")
-        .ok_or("the PBR chain is not installed")?;
-    let passes: Vec<_> = assets
-        .get(chain)
-        .ok_or("the PBR chain is gone")?
-        .passes
-        .iter()
-        .map(|entry| entry.pass)
-        .collect();
-    for pass in passes {
-        if let Some(pass) = assets.get_mut(pass) {
-            if pass.kind == PassKind::Skybox {
-                pass.material = sky;
-            }
-        }
-    }
+    world.create_entity().with(SkyComponent::new(sky)).build()?;
     ```
 
-The default chain is installed under the asset name `pill.pbr.pipeline`, and its skybox pass draws nothing until it has a material. Setting the material back to `Handle::INVALID` turns the sky off again. A texture imported as `Cubemap` works with the cubemap sky shader, `a6dfb611b11dfb57c5039dd8b6fc1a46`.
+The component is the sky's whole value: its panorama, its exposure, its tint and its rotation. Nothing writes the chain at runtime, so the sky a scene declares is the sky the frame runs.
+
+**The shaders have to agree.** The chain's sky pass names a shader, and it draws the scene's material only when the material names the same one. A material with a different shader is refused: the pass is skipped, the scene keeps the colour the frame starts from, and the log says so once. A sky material that binds no panorama, a scene with no sky pass in its chain, and a sky pass that is switched off are each reported the same way.
+
+**A cubemap sky is one edit away.** A texture imported as `Cubemap` needs the chain's sky pass repointed at the cubemap shader, `65967282c05bbcdc38ada97e62daddaf`: open the pass `pill.pbr.pass.sky` and change its `shader` guid. Until then its material is refused with the message above.
+
+**Chains written before this version.** The sky pass used to be switched on by the scene, so an older chain file may hold no sky pass. Nothing adds one for you: add the `pill.pbr.pass.sky` pass to the chain yourself, directly after the opaque pass, or the scene's `SkyComponent` reports that the chain has no sky pass and draws no sky.
+
+## How do I change how the post-processing looks?
+
+Put a **`PostProcessingComponent`** on an entity, naming a **post-process profile**: a `.post_profile` asset that lists materials. The chain still declares which post-processing passes run; the profile supplies the values each pass draws with.
+
+The rule is the same one the sky follows: a material is matched to the running pass whose **shader** equals the material's own. A pass with no matching material draws with the values the chain gives it. The pass keeps reading the pictures earlier passes wrote; only the material's numbers change.
+
+The shaders crate ships a complete material for each built-in pass, plus a profile that lists them:
+
+| Material                                  | Pass      | What its values do                             |
+| ----------------------------------------- | --------- | ---------------------------------------------- |
+| `pill.pbr.material.bloom.prefilter`       | bloom     | the brightness cut-off and how softly it ramps |
+| `pill.pbr.material.bloom.composite`       | composite | how much of the bloom is added back            |
+| `pill.pbr.material.tonemap`               | tonemap   | the curve's contrast and its mid-grey points   |
+| `pill.pbr.material.lens`                  | lens      | distortion, vignette, split colour and grain   |
+
+```rust
+use pill_rendering::{PostProcessProfile, PostProcessingComponent};
+use std::path::Path;
+
+let assets = world
+    .get_resource_mut::<AssetManager>()
+    .ok_or("the AssetManager is missing")?;
+let profile = assets
+    .import_standalone::<PostProcessProfile>(Path::new("profiles/pill.pbr.post_profile.default"))?
+    .handle;
+world
+    .create_entity()
+    .with(PostProcessingComponent::new(profile))
+    .build()?;
+```
+
+To make the look your own, copy the profile and the material files you want to change into your project's `res`, edit the numbers, and point the copied profile at the copied material guids.
+
+**The profile is a renderer asset, so mind the module order.** The shipped profile and its materials live in the renderer's module. A game build registers every module before the project starts, so the code above finds them. The development host loads the project module before the renderer module, so a project that adds the component during its first `init` sees the profile only after the project's next reload; until then the frame reports that the profile does not resolve and every pass draws the chain's own values. A project that makes its own profile in its own `res` has the same rule, because its materials name the renderer's shaders.
+
+**The component changes values, never structure.** It cannot add or remove a pass, and a profile entry has no on/off switch; turning an effect off is a value (a bloom strength of zero). Which passes run is the pipeline's business, shown in [How do I change how the whole picture looks?](#how-do-i-change-how-the-whole-picture-looks).
+
+**A scene declares one look.** With more than one `PostProcessingComponent`, the entity with the lowest id wins and the others are reported once. A material whose shader no running pass uses, two materials for one shader, and a material that leaves a declared value unset are each reported once too.
 
 ## How do I change how the whole picture looks?
 
@@ -367,23 +392,23 @@ Choose another **pipeline**. A pipeline is an ordered list of **passes**, and ea
 
 The default PBR pipeline has these passes:
 
-| Pass        | What it does                                                             |
-| ----------- | ------------------------------------------------------------------------ |
-| opaque      | draws every mesh whose material uses the PBR shader                      |
-| skybox      | draws the sky behind the meshes, once you set one                        |
-| bloom       | finds the brightest parts of the picture                                 |
-| composite   | adds their glow back over the picture                                    |
-| tonemap     | brings very bright values into the range a screen can show               |
-| lens        | adds film grain, a colour grade and a vignette, and writes the window    |
+| Pass      | What it does                                                          |
+| --------- | --------------------------------------------------------------------- |
+| opaque    | draws every mesh whose material uses the PBR shader                   |
+| sky       | draws the scene's sky material behind the meshes                      |
+| bloom     | finds the brightest parts of the picture                              |
+| composite | adds their glow back over the picture                                 |
+| tonemap   | brings very bright values into the range a screen can show            |
+| lens      | adds film grain, a colour grade and a vignette, and writes the window |
 
 You can pick one of these pipelines:
 
-| Pipeline           | How to choose it                                        | What you get                                                        |
-| ------------------ | ------------------------------------------------------- | ------------------------------------------------------------------- |
-| PBR (the default)  | nothing to do                                           | lit meshes, bloom, tone mapping, colour grade                        |
-| simple             | build a one-pass chain on the simple shader, then `set_pipeline` | one lit pass straight to the window, no post-processing     |
-| built-in           | `RenderingManager::clear()`                             | one pass that draws every material through its own shader            |
-| your own           | build `RenderPass` and `RenderingPipeline` assets       | anything; see [Rendering overview](../../engine_guide/rendering/rendering_overview.md) |
+| Pipeline          | How to choose it                                                 | What you get                                                                           |
+| ----------------- | ---------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| PBR (the default) | nothing to do                                                    | lit meshes, bloom, tone mapping, colour grade                                          |
+| simple            | build a one-pass chain on the simple shader, then `set_pipeline` | one lit pass straight to the window, no post-processing                                |
+| built-in          | `RenderingManager::clear()`                                      | one pass that draws every material through its own shader                              |
+| your own          | build `RenderPass` and `RenderingPipeline` assets                | anything; see [Rendering overview](../../engine_guide/rendering/rendering_overview.md) |
 
 > **Example:** the simple pipeline is one geometry pass that writes the window. The renderer ships its shader; the project builds the pass and the chain around it, then hands the chain to the resource.
 >
@@ -413,6 +438,52 @@ You can pick one of these pipelines:
 > ```
 
 The renderer starts using a new pipeline in the next update. In the editor, a pipeline your project sets during Play is put back when you press Stop.
+
+## How do I build a chain of my own passes?
+
+When one pass is not enough, chain two. The first writes a picture into a named **offscreen target**, and the second reads that picture by name. That is all the default PBR chain does: opaque writes `hdr`, and the four passes after it read it in turn.
+
+A two-step look of your own, then: a pass that draws your meshes into `lit`, and a fullscreen pass that samples `lit` and writes the window.
+
+```rust
+use pill_rendering::{PassKind, PassTarget, RenderPass, RenderingPipeline, RenderingManager};
+
+// Step 1: the geometry pass. It names its shader, so it draws only the instances
+// whose material uses that shader, and it writes a picture later passes can read.
+let scene_pass = assets.add(
+    RenderPass::new("my_project.scene")
+        .with_shader(scene_shader)
+        .with_target(PassTarget::Offscreen("lit".to_owned())),
+);
+
+// Step 2: the fullscreen pass. `source` is the texture slot its shader declares,
+// and the value is the name the first pass wrote - not an asset.
+let finish_pass = assets.add(
+    RenderPass::new("my_project.finish")
+        .with_kind(PassKind::Fullscreen)
+        .with_shader(finish_shader)
+        .with_input("source", "lit")
+        .with_target(PassTarget::Surface),
+);
+
+// Step 3: the chain. Entries run in this order, and the window is written last.
+let pipeline = assets.add(
+    RenderingPipeline::new()
+        .with_pass(scene_pass)
+        .with_pass(finish_pass),
+);
+
+world
+    .get_resource_mut::<RenderingManager>()
+    .ok_or("the RenderingManager is missing")?
+    .set_pipeline(pipeline);
+```
+
+- **Name a target with a word you expect to read in the log.** A pass that reads a name no earlier pass wrote is skipped, and the message names both the pass and the target.
+- **A fullscreen pass can draw at a smaller size.** `.with_target_scale(2)` makes its targets half the window on each axis, a quarter of the pixels. Only a fullscreen pass can: a geometry pass shares the window's depth buffer, so it must be full size.
+- **`order` moves a pass without moving the list.** Passes sort by `order` (`0` by default) before they run, so a pass with `order: 5` runs after one with `order: 1`.
+- **The last pass writes the window.** Anything written there earlier is overwritten.
+- **A chain can also be a file.** A `.render_pass` file holds one pass and a `.pipeline` file holds the chain; [Render passes](../../engine_guide/rendering/render_passes.md#how-is-a-pass-written-as-a-file) shows both.
 
 ## Can I control which material draws first?
 
@@ -576,18 +647,18 @@ fn show_up_vectors(
 
 Check these, in order:
 
-| What you see                         | Likely cause                                                                                  |
-| ------------------------------------ | --------------------------------------------------------------------------------------------- |
-| nothing at all                       | no entity has an enabled `CameraComponent`                                                    |
-| the object is missing                | its mesh or material handle no longer points at a loaded asset, so the entity is skipped      |
-| the object is missing                | its material does not use the PBR shader, and the pipeline has no pass for that shader        |
-| the object is missing                | the material loaded before its shader, so it fell back to the built-in shader                 |
-| the object is missing                | it is behind the camera, closer than `near` or further than `far`                             |
-| you see through parts of it          | you are looking at the back of its triangles, which are not drawn                             |
-| it is black                          | the scene has no light, or its lights have no `intensity` (an `AmbientLightComponent` starts at `0.0`) |
-| the side facing away from the light is black | the scene has a directional light but no ambient light                                 |
-| it glows white                       | it is a new material: set `pbr_emissive` to black                                             |
-| its texture is white                 | the material loaded before the texture                                                        |
+| What you see                                 | Likely cause                                                                                           |
+| -------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| nothing at all                               | no entity has an enabled `CameraComponent`                                                             |
+| the object is missing                        | its mesh or material handle no longer points at a loaded asset, so the entity is skipped               |
+| the object is missing                        | its material does not use the PBR shader, and the pipeline has no pass for that shader                 |
+| the object is missing                        | the material loaded before its shader, so it fell back to the built-in shader                          |
+| the object is missing                        | it is behind the camera, closer than `near` or further than `far`                                      |
+| you see through parts of it                  | you are looking at the back of its triangles, which are not drawn                                      |
+| it is black                                  | the scene has no light, or its lights have no `intensity` (an `AmbientLightComponent` starts at `0.0`) |
+| the side facing away from the light is black | the scene has a directional light but no ambient light                                                 |
+| it glows white                               | it is a new material: set `pbr_emissive` to black                                                      |
+| its texture is white                         | the material loaded before the texture                                                                 |
 
 The log helps too. Rendering writes under the `engine::rendering` target, and `[render] frame draws` reports how many passes drew something each time that number changes. For more detail, raise the level in `project_settings.yaml`:
 
@@ -600,22 +671,22 @@ host:
 
 ## Where is this in the code?
 
-| What                                                     | Where                                                              |
-| -------------------------------------------------------- | ------------------------------------------------------------------ |
-| `CameraComponent`                                        | `pill_renderer_api`, `components/camera.rs`                        |
-| `MeshRendererComponent`, `DirectionalLightComponent`, `AmbientLightComponent` | `pill_rendering`, `components/`    |
-| `Mesh`, `Texture`, `Shader`, `Material`                  | `pill_rendering`, `assets/`                             |
-| `RenderPass`, `RenderingPipeline`                        | `pill_rendering`, `assets/render_pass.rs`, `assets/rendering_pipeline.rs` |
-| `RenderingManager`                                       | `pill_rendering`, `rendering_manager.rs`                |
-| The PBR, simple and sky pipelines                        | `pill_rendering`, `config/`                             |
-| The default material file                                | `pill_rendering`, `res/materials/pill.pbr.material`     |
-| The shipped shaders                                      | `pill_renderer`, `res/shaders/`                         |
-| The `rendering` system                               | `pill_renderer` (the GPU module), `frame.rs`                |
-| `DebugDraw`, `DebugFrame`, the styles                       | `pill_renderer_api`, `debug_draw.rs`                               |
-| The component gizmos                                        | `pill_renderer_api`, `gizmos.rs`                                   |
-| A project with mesh and material files                   | `examples/cube/cube_rust`                                          |
-| A project that builds its material in code               | `examples/cube_no_editor/cube_no_editor_rust`                      |
-| A project with textures and emissive glow                | `examples/pills/pills_rust`                                        |
+| What                                                                          | Where                                                                     |
+| ----------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
+| `CameraComponent`                                                             | `pill_renderer_api`, `components/camera.rs`                               |
+| `MeshRendererComponent`, `DirectionalLightComponent`, `AmbientLightComponent` | `pill_rendering`, `components/`                                           |
+| `Mesh`, `Texture`, `Shader`, `Material`                                       | `pill_rendering`, `assets/`                                               |
+| `RenderPass`, `RenderingPipeline`                                             | `pill_rendering`, `assets/render_pass.rs`, `assets/rendering_pipeline.rs` |
+| `RenderingManager`                                                            | `pill_rendering`, `rendering_manager.rs`                                  |
+| The PBR, simple and sky pipelines                                             | `pill_rendering_shaders`, `pipelines/`                                    |
+| The default material file                                                     | `pill_rendering`, `res/materials/pill.pbr.material`                       |
+| The shipped shaders                                                           | `pill_rendering_shaders`, `res/shaders/`                                  |
+| The `rendering` system                                                        | `pill_renderer` (the GPU module), `frame.rs`                              |
+| `DebugDraw`, `DebugFrame`, the styles                                         | `pill_renderer_api`, `debug_draw.rs`                                      |
+| The component gizmos                                                          | `pill_renderer_api`, `gizmos.rs`                                          |
+| A project with mesh and material files                                        | `examples/cube/cube_rust`                                                 |
+| A project that builds its material in code                                    | `examples/cube_no_editor/cube_no_editor_rust`                             |
+| A project with textures and emissive glow                                     | `examples/pills/pills_rust`                                               |
 
 ## Where to read next
 
@@ -623,3 +694,4 @@ host:
 - [Systems](../concepts/systems.md): the phases, and where `rendering` runs among them.
 - [Profiling](../advanced/profiling.md): measuring how long rendering takes.
 - [Rendering overview](../../engine_guide/rendering/rendering_overview.md): the renderers from the inside, for engine developers.
+- [Render passes](../../engine_guide/rendering/render_passes.md): the reference for passes, chains and their files.

@@ -26,14 +26,14 @@ This page assumes you have read the [Rendering overview](rendering_overview.md).
   the GPU renderer (wgpu)               the software renderer (no graphics library)
 ```
 
-| Crate                    | Holds                                                                        | Links a graphics library | Registers                                   | In a run                                         |
-| ------------------------ | ---------------------------------------------------------------------------- | ------------------------ | ------------------------------------------- | ------------------------------------------------ |
-| `pill_renderer_api`      | the contract: `PillRenderer`, `RenderFrame`, the camera, surfaces, the light block | no                  | nothing                                     | always: the host links it                        |
-| `pill_rendering`         | the components, the six asset types, `RenderingManager`                     | no                       | every rendering component and asset type    | always; first of all modules when a renderer is selected |
-| `pill_rendering_core`    | filling the render frame, camera and projection maths, draw order, picking maths | no                   | nothing                                     | compiled into whichever renderer runs            |
-| `pill_rendering_shaders` | the built-in HLSL shaders and, for the GPU renderer, their cooked WGSL       | no                       | nothing                                     | compiled into the GPU renderer                   |
-| `pill_renderer`          | the GPU renderer                                                             | **wgpu**                 | the `rendering` system only                 | only when there is a window to draw into         |
-| `pill_software_renderer` | the software renderer and its rasterizer                                     | no                       | the `rendering` system only                 | only when there is a window or a display           |
+| Crate                    | Holds                                                                              | Links a graphics library | Registers                                | In a run                                                 |
+| ------------------------ | ---------------------------------------------------------------------------------- | ------------------------ | ---------------------------------------- | -------------------------------------------------------- |
+| `pill_renderer_api`      | the contract: `PillRenderer`, `RenderFrame`, the camera, surfaces, the light block | no                       | nothing                                  | always: the host links it                                |
+| `pill_rendering`         | the components, the six asset types, `RenderingManager`                            | no                       | every rendering component and asset type | always; first of all modules when a renderer is selected |
+| `pill_rendering_core`    | filling the render frame, camera and projection maths, draw order, picking maths   | no                       | nothing                                  | compiled into whichever renderer runs                    |
+| `pill_rendering_shaders` | the built-in HLSL shaders and, for the GPU renderer, their cooked WGSL             | no                       | nothing                                  | compiled into the GPU renderer                           |
+| `pill_renderer`          | the GPU renderer                                                                   | **wgpu**                 | the `rendering` system only              | only when there is a window to draw into                 |
+| `pill_software_renderer` | the software renderer and its rasterizer                                           | no                       | the `rendering` system only              | only when there is a window or a display                 |
 
 ## Why is drawing kept apart from everything else?
 
@@ -53,15 +53,15 @@ The renderer contract is `pill_renderer_api`: the trait every renderer implement
 
 The trait, `PillRenderer`, is what a frontend calls every update:
 
-| Method                                  | What it does                                                                              |
-| --------------------------------------- | ----------------------------------------------------------------------------------------- |
-| `render(frame, assets)`                 | draws one render frame from the asset store and presents it; returns `Presented` or `Skipped` |
-| `resize_surface`, `set_surface_viewport`| tells the renderer a surface's new size, or a rectangle inside it to draw into            |
-| `attach_surface`, `detach_surface`, `set_surface_ready` | adds or removes another window, or says whether one may present now      |
-| `invalidate_assets`                     | forgets what was uploaded, so the next `render` rebuilds everything                       |
-| `take_snapshot_results`                 | hands over the editor's picks and previews the GPU has finished                           |
-| `display_frame`, `set_frame_byte_order`   | for a renderer that draws on the processor: the finished pixels, and the byte order to store them in |
-| `capabilities`, `metrics`, `frame_handover` | what the renderer can do, what the last update cost, and how it hands frames to a display |
+| Method                                                  | What it does                                                                                         |
+| ------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| `render(frame, assets)`                                 | draws one render frame from the asset store and presents it; returns `Presented` or `Skipped`        |
+| `resize_surface`, `set_surface_viewport`                | tells the renderer a surface's new size, or a rectangle inside it to draw into                       |
+| `attach_surface`, `detach_surface`, `set_surface_ready` | adds or removes another window, or says whether one may present now                                  |
+| `invalidate_assets`                                     | forgets what was uploaded, so the next `render` rebuilds everything                                  |
+| `take_snapshot_results`                                 | hands over the editor's picks and previews the GPU has finished                                      |
+| `display_frame`, `set_frame_byte_order`                 | for a renderer that draws on the processor: the finished pixels, and the byte order to store them in |
+| `capabilities`, `metrics`, `frame_handover`             | what the renderer can do, what the last update cost, and how it hands frames to a display            |
 
 Only `render`, `resize_surface`, `set_surface_viewport` and `invalidate_assets` have no default. The others answer "not supported" or "nothing", which is what a renderer with one surface and no display needs.
 
@@ -94,14 +94,14 @@ Because they are needed in different places and change at different speeds.
 >
 > Now you add a field to `MeshRendererComponent`. That is a real data change: the host reloads the data crate, migrates every stored `MeshRendererComponent` to the new layout, and then rebuilds the renderer against the new data, all at the same update boundary.
 
-| Question                                 | `pill_rendering` (data)         | a renderer                     |
-| ---------------------------------------- | ------------------------------- | ------------------------------ |
-| Does the project depend on it?           | yes                             | no                             |
-| Loaded in a headless run?                | yes                             | no                             |
-| Links a graphics library?                | no                              | the GPU renderer links wgpu    |
-| Registers components and asset types?    | all of them                     | none                           |
-| Registers systems?                       | none                            | the `rendering` system         |
-| Does reloading it touch the world?       | yes: it migrates its components | no                             |
+| Question                              | `pill_rendering` (data)         | a renderer                  |
+| ------------------------------------- | ------------------------------- | --------------------------- |
+| Does the project depend on it?        | yes                             | no                          |
+| Loaded in a headless run?             | yes                             | no                          |
+| Links a graphics library?             | no                              | the GPU renderer links wgpu |
+| Registers components and asset types? | all of them                     | none                        |
+| Registers systems?                    | none                            | the `rendering` system      |
+| Does reloading it touch the world?    | yes: it migrates its components | no                          |
 
 The split has one cost. A renderer compiles in its own copy of the data crate's types, so when the data crate changes, the renderer must be rebuilt too, even if its own code did not change. The development host does that automatically (see [What happens when rendering code is hot reloaded?](#what-happens-when-rendering-code-is-hot-reloaded)).
 
@@ -120,7 +120,7 @@ It links the data crate and the contract, links no graphics library and register
 
 ### And the shared shader crate?
 
-`pill_rendering_shaders` holds the built-in shaders' HLSL sources: the shared headers, the lit, fullscreen and skybox stages, and the unlit, lambert and toon built-ins. It is a crate of its own so that neither renderer has to depend on the other to find its shaders, and the data crate stays free of them.
+`pill_rendering_shaders` holds the built-in shaders' HLSL sources: the shared headers, the lit, fullscreen and sky stages, and the unlit, lambert and toon built-ins. It is a crate of its own so that neither renderer has to depend on the other to find its shaders, and the data crate stays free of them.
 
 Its `wgsl` feature decides whether the sources are cooked to WGSL and embedded. The GPU renderer and the development host turn it on. The software renderer does not link the crate at all: it runs the built-in shaders as generated Rust from its own `shader_generated` crate (see [The software renderer](software_renderer.md#how-do-shaders-run-on-the-processor)).
 
@@ -169,13 +169,13 @@ The editor ignores `host.renderer: none`, because an editor without a renderer h
 
 The same renderer code is reached in four ways, and a headless run uses a stub.
 
-| Mode                            | Where the renderer comes from               | How it is attached                                                         |
-| ------------------------------- | ------------------------------------------- | -------------------------------------------------------------------------- |
-| development, windowed           | a DLL the development host builds and loads | the `pill_renderer_attach` export, which blocks until the renderer exists  |
-| shipping, windowed              | linked statically into the executable       | the crate's `attach` function, which returns an `AttachFuture` the frontend blocks on |
-| browser                         | linked statically, compiled to WebAssembly  | the same future, awaited, because a browser cannot block                   |
-| embedded device           | linked statically into the image            | attached with no window, at the size of the display the project registered   |
-| headless, any mode              | not loaded                                  | `HeadlessRenderer`                                                         |
+| Mode                  | Where the renderer comes from               | How it is attached                                                                    |
+| --------------------- | ------------------------------------------- | ------------------------------------------------------------------------------------- |
+| development, windowed | a DLL the development host builds and loads | the `pill_renderer_attach` export, which blocks until the renderer exists             |
+| shipping, windowed    | linked statically into the executable       | the crate's `attach` function, which returns an `AttachFuture` the frontend blocks on |
+| browser               | linked statically, compiled to WebAssembly  | the same future, awaited, because a browser cannot block                              |
+| embedded device       | linked statically into the image            | attached with no window, at the size of the display the project registered            |
+| headless, any mode    | not loaded                                  | `HeadlessRenderer`                                                                    |
 
 `attach` returns a future because creating a GPU device takes time, and a browser only finishes that work once control returns to its event loop. The software renderer returns a future too, so both renderers are attached the same way, even though it only allocates its framebuffer.
 
@@ -229,29 +229,29 @@ Anything that points into a DLL, because a value in the world outlives the DLL t
 
 The resources that cross the DLL boundary each have a **pinned shared name**: the host and every generation of a renderer find the same resource by it. Tests assert the exact strings. A name is an identity, not a path, so "correcting" one would register a second resource and leave the first one stale.
 
-| Resource or component                                   | Pinned shared name                                    |
-| ------------------------------------------------------- | ----------------------------------------------------- |
-| `RenderFrame`                                           | `pill_rendering::RenderFrame`                         |
-| `RenderingManager`                                      | `pill_rendering::RenderingManager`                    |
-| `CameraComponent`                                       | `pill_rendering::CameraComponent`                     |
-| `MeshRendererComponent`, `DirectionalLightComponent`, `AmbientLightComponent` | `pill_rendering::<type name>`   |
-| `TransformComponent`                                    | `pill_engine::TransformComponent`                     |
-| `SurfaceCameras`, `DebugDraw`, `GizmoRegistry`, `DisplayOutputSlot` | `pill_renderer_api::<type name>`            |
-| `SelectionOutlines`, `PickRequests`, `PickResults`, `PreviewRequests`, `PreviewResults`, `SnapshotRequests`, `SnapshotResults` | `pill_renderer_api::<type name>` |
+| Resource or component                                                                                                          | Pinned shared name                 |
+| ------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------- |
+| `RenderFrame`                                                                                                                  | `pill_rendering::RenderFrame`      |
+| `RenderingManager`                                                                                                             | `pill_rendering::RenderingManager` |
+| `CameraComponent`                                                                                                              | `pill_rendering::CameraComponent`  |
+| `MeshRendererComponent`, `DirectionalLightComponent`, `AmbientLightComponent`                                                  | `pill_rendering::<type name>`      |
+| `TransformComponent`                                                                                                           | `pill_engine::TransformComponent`  |
+| `SurfaceCameras`, `DebugDraw`, `GizmoRegistry`, `DisplayOutputSlot`                                                            | `pill_renderer_api::<type name>`   |
+| `SelectionOutlines`, `PickRequests`, `PickResults`, `PreviewRequests`, `PreviewResults`, `SnapshotRequests`, `SnapshotResults` | `pill_renderer_api::<type name>`   |
 
 A resource can also list the names it was stored under before. `RenderFrame` still answers to `pill_master_renderer::RenderFrame`, so a snapshot saved before the rename still finds its value.
 
 ### What does each kind of edit rebuild?
 
-| Edit                                         | What is rebuilt                                                   | What is kept                         |
-| -------------------------------------------- | ----------------------------------------------------------------- | ------------------------------------ |
-| a material, texture or mesh file             | that asset's copy in the renderer, plus the materials that use it | everything else                      |
-| an `.hlsl` source                            | that shader, its materials and the passes that use it             | every module                         |
-| a renderer's code                            | the whole renderer and its caches                                 | the world, the assets, the pipeline  |
-| `pill_rendering_core`                        | the renderer that links it                                        | the world, the assets, the pipeline  |
-| `pill_rendering` code                        | the data crate, then the renderer                                 | the world's values, migrated         |
-| `pill_renderer_api`                          | nothing: it needs a host restart                                  | n/a                                  |
-| the project's code                           | nothing in rendering                                              | everything                           |
+| Edit                             | What is rebuilt                                                   | What is kept                        |
+| -------------------------------- | ----------------------------------------------------------------- | ----------------------------------- |
+| a material, texture or mesh file | that asset's copy in the renderer, plus the materials that use it | everything else                     |
+| an `.hlsl` source                | that shader, its materials and the passes that use it             | every module                        |
+| a renderer's code                | the whole renderer and its caches                                 | the world, the assets, the pipeline |
+| `pill_rendering_core`            | the renderer that links it                                        | the world, the assets, the pipeline |
+| `pill_rendering` code            | the data crate, then the renderer                                 | the world's values, migrated        |
+| `pill_renderer_api`              | nothing: it needs a host restart                                  | n/a                                 |
+| the project's code               | nothing in rendering                                              | everything                          |
 
 [Rendering resources](rendering_resources.md#what-happens-when-a-shader-is-edited-while-the-project-runs) follows a shader edit in detail.
 
@@ -271,32 +271,32 @@ This catches a component that only another renderer's data crate draws. The list
 
 ## Where is this configured?
 
-| Setting or tag                                       | Where                                        | What it does                                                    |
-| ---------------------------------------------------- | -------------------------------------------- | --------------------------------------------------------------- |
-| `host.renderer`                                      | `project_settings.yaml`                      | names the renderer, or `none` for headless; empty picks the enabled one |
-| `modules.<renderer>.enabled`                         | `project_settings.yaml`                      | enables a renderer module                                       |
-| `renderer_data`                                      | a renderer's `Cargo.toml`, `[package.metadata.pill]` | makes a module a renderer, and names its data crate     |
-| `renderer_target`                                    | a renderer's `Cargo.toml`, `[package.metadata.pill]` | the targets a renderer serves; only checked, never used to choose |
+| Setting or tag               | Where                                                | What it does                                                            |
+| ---------------------------- | ---------------------------------------------------- | ----------------------------------------------------------------------- |
+| `host.renderer`              | `project_settings.yaml`                              | names the renderer, or `none` for headless; empty picks the enabled one |
+| `modules.<renderer>.enabled` | `project_settings.yaml`                              | enables a renderer module                                               |
+| `renderer_data`              | a renderer's `Cargo.toml`, `[package.metadata.pill]` | makes a module a renderer, and names its data crate                     |
+| `renderer_target`            | a renderer's `Cargo.toml`, `[package.metadata.pill]` | the targets a renderer serves; only checked, never used to choose       |
 
 ## Where does each part live?
 
-| What                                             | Where                                                                                                                            |
-| ------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------- |
+| What                                               | Where                                                                                                                            |
+| -------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
 | `PillRenderer`, `HeadlessRenderer`, `DisplayFrame` | `modules/rendering/pill_renderer_api/src/api.rs`                                                                                 |
-| The render frame and the pass vocabulary         | `modules/rendering/pill_renderer_api/src/frame.rs`                                                                               |
-| The light block                                  | `modules/rendering/pill_renderer_api/src/lights.rs`                                                                              |
-| The display output an embedded device registers               | `modules/rendering/pill_renderer_api/src/display_output.rs`                                                                        |
-| The data crate                                   | `modules/extensions/rendering/pill_rendering_core/modules/runtime/data/`                                                         |
-| The shared logic                                 | `modules/extensions/rendering/pill_rendering_core/modules/runtime/core/`                                                         |
-| The shared shader sources                        | `modules/extensions/rendering/pill_rendering_core/modules/runtime/shaders/`                                                      |
-| The GPU renderer                                 | `modules/extensions/rendering/pill_renderer/modules/runtime/`                                                                    |
-| The software renderer and its crates             | `modules/extensions/rendering/pill_software_renderer/modules/runtime/`                                                           |
-| Picking a renderer in a development run          | `modules/hosting/pill_development_host/src/config.rs` (`resolve_renderer`)                                                       |
-| Picking a renderer in a shipping build           | `devops/tools/generate_shipping_bundle.py` (`load_renderer`), `modules/hosting/pill_settings/src/resolve.rs` (`chosen_renderer`) |
-| Loading and reloading a renderer                 | `modules/hosting/pill_development_host/src/renderer_module.rs`, `runtime.rs`                                                     |
-| The attach and detach exports                    | each renderer's `src/module_entry.rs`                                                                                            |
-| Calling `render` every update                    | `modules/hosting/pill_player/src/rendering.rs`                                                                                   |
-| Attaching to an embedded device's display                     | `modules/hosting/pill_player/src/display_rendering.rs`                                                                             |
+| The render frame and the pass vocabulary           | `modules/rendering/pill_renderer_api/src/frame.rs`                                                                               |
+| The light block                                    | `modules/rendering/pill_renderer_api/src/lights.rs`                                                                              |
+| The display output an embedded device registers    | `modules/rendering/pill_renderer_api/src/display_output.rs`                                                                      |
+| The data crate                                     | `modules/extensions/rendering/pill_rendering_core/modules/runtime/data/`                                                         |
+| The shared logic                                   | `modules/extensions/rendering/pill_rendering_core/modules/runtime/core/`                                                         |
+| The shared shader sources                          | `modules/extensions/rendering/pill_rendering_core/modules/runtime/shaders/`                                                      |
+| The GPU renderer                                   | `modules/extensions/rendering/pill_renderer/modules/runtime/`                                                                    |
+| The software renderer and its crates               | `modules/extensions/rendering/pill_software_renderer/modules/runtime/`                                                           |
+| Picking a renderer in a development run            | `modules/hosting/pill_development_host/src/config.rs` (`resolve_renderer`)                                                       |
+| Picking a renderer in a shipping build             | `devops/tools/generate_shipping_bundle.py` (`load_renderer`), `modules/hosting/pill_settings/src/resolve.rs` (`chosen_renderer`) |
+| Loading and reloading a renderer                   | `modules/hosting/pill_development_host/src/renderer_module.rs`, `runtime.rs`                                                     |
+| The attach and detach exports                      | each renderer's `src/module_entry.rs`                                                                                            |
+| Calling `render` every update                      | `modules/hosting/pill_player/src/rendering.rs`                                                                                   |
+| Attaching to an embedded device's display          | `modules/hosting/pill_player/src/display_rendering.rs`                                                                           |
 
 ## Where to read next
 

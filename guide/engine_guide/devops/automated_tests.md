@@ -104,7 +104,7 @@ python devops/tests/run_all.py --list                        # the run order
 python devops/tests/run_all.py --tier static                 # static, host, editor or build
 python devops/tests/run_all.py --set hot-reload              # a named set
 python devops/tests/run_all.py --keep-going                  # do not stop at the first failure
-python devops/tests/run_all.py --catalogue                   # each suite's last recorded result
+python devops/tests/run_all.py --catalogue                   # the suite catalogue
 ```
 ```cmd
 REM one suite
@@ -119,7 +119,7 @@ REM a named set
 python devops/tests/run_all.py --set hot-reload
 REM do not stop at the first failure
 python devops/tests/run_all.py --keep-going
-REM each suite's last recorded result
+REM the suite catalogue
 python devops/tests/run_all.py --catalogue
 ```
 ```bash
@@ -129,7 +129,7 @@ python devops/tests/run_all.py --list                        # the run order
 python devops/tests/run_all.py --tier static                 # static, host, editor or build
 python devops/tests/run_all.py --set hot-reload              # a named set
 python devops/tests/run_all.py --keep-going                  # do not stop at the first failure
-python devops/tests/run_all.py --catalogue                   # each suite's last recorded result
+python devops/tests/run_all.py --catalogue                   # the suite catalogue
 ```
 
 `run_all.py` stops at the first failure by default. A failed suite may have left the tree in the middle of an edit, so the next suite's result would not be trustworthy.
@@ -217,7 +217,7 @@ Besides the suites in `devops/tests`, the gate runs `cargo fmt`, clippy in four 
 
 ## How long do they take?
 
-The times below come from runs recorded under `.construction_site/runs/` on the development machine, with a warm build tree. A first build, or one after an engine feature change, adds several minutes.
+The times below were measured on the development machine, with a warm build tree. A first build, or one after an engine feature change, adds several minutes.
 
 | Suite or run                             | Recorded time                                   |
 | ---------------------------------------- | ----------------------------------------------- |
@@ -235,8 +235,6 @@ The times below come from runs recorded under `.construction_site/runs/` on the 
 | `check_relevant.py` (one change's selection) | median 4.5 min, 90th percentile about 10 min |
 | the hot-reload set (`--set hot-reload`)  | 15 to 20 min plus the first build               |
 | `verify.py` (the full gate)              | median about 15 min with a warm build tree      |
-
-`work checks` in the construction site prints the current medians for every tagged check, so this table can be refreshed from it.
 
 ## How precise are they?
 
@@ -354,43 +352,15 @@ The editor's build writes the shared engine DLLs with the widest feature set in 
 - **Log text is part of the contract.** Changing a log line that a suite waits for means changing the suite's token, and `test_log_contract.py`, in the same commit.
 - **Timing-sensitive waits.** A slow machine or a cold build can time out a suite that would pass; raise `--timeout-scale` before suspecting the code.
 
-## How can programming agents use them?
-
-An agent uses the same suites as a person, with a few extra rules, because the person cannot see a background process and the suites change shared files.
-
-**Start every long run through the run wrapper.** Any suite, `verify.py`, `check_relevant.py` or host run that may take more than about a minute goes through `.agents/site/agent_run.py`. The wrapper records the command, its full output, its status and the agent's notes under `.construction_site/runs/<run id>/`, so the person can follow it with `list` and `tail`. The repository's `require_run_wrapper.py` hook refuses a background shell command that skips the wrapper.
-
-```powershell
-python .agents/site/agent_run.py start --label hot-reload --purpose "check the telemetry change" --timeout 900 --stall 300 --item <work-item> --check hot-reload -- python devops/tests/test_hot_reload_suite.py
-python .agents/site/agent_run.py note <run> "waiting for the module reload line"
-python .agents/site/agent_run.py wait <run> --until "PASSED" --max 900
-python .agents/site/agent_run.py stop <run>
-```
-```cmd
-python .agents/site/agent_run.py start --label hot-reload --purpose "check the telemetry change" --timeout 900 --stall 300 --item <work-item> --check hot-reload -- python devops/tests/test_hot_reload_suite.py
-python .agents/site/agent_run.py note <run> "waiting for the module reload line"
-python .agents/site/agent_run.py wait <run> --until "PASSED" --max 900
-python .agents/site/agent_run.py stop <run>
-```
-```bash
-python .agents/site/agent_run.py start --label hot-reload --purpose "check the telemetry change" --timeout 900 --stall 300 --item <work-item> --check hot-reload -- python devops/tests/test_hot_reload_suite.py
-python .agents/site/agent_run.py note <run> "waiting for the module reload line"
-python .agents/site/agent_run.py wait <run> --until "PASSED" --max 900
-python .agents/site/agent_run.py stop <run>
-```
-
-- **Always pass `--timeout`**, so a wait on the wrong text ends instead of hanging. `--stall` warns when the output goes silent.
-- **Tag runs that belong to a work item** with `--item` and `--check`. `work ingest` turns finished tagged runs into events, and `work checks` reports their medians, which is where the times in this document come from.
-- **Tell the person the run id and log path** after starting a run, and add a `note` whenever the thing being waited for changes.
-- **Stop a run that waits for something that will never come**, instead of waiting for its timeout. Then do the cleanup the run would have done: check `git status` and restore any file the suite left edited.
+## How should I use them?
 
 **Pick the smallest check that answers the question.**
 
-1. While iterating: `python .agents/hooks/check_changed.py` (formatting and the coding-standards lint on the changed Rust files, in seconds). Run it before calling any task done.
-2. To check a change: `check_relevant.py`, through the wrapper. Use `--dry-run` first to see the selection and its reasons.
-3. At stage boundaries and milestones: `verify.py`. After a failure, fix it and re-run the scoped selection, not the whole gate.
+1. While iterating: `python devops/ci_cd/verify.py --quick` (formatting, clippy and the coding-standards lint, about a minute on a warm cache).
+2. To check a change: `python devops/ci_cd/check_relevant.py --dry-run` first, to see the selection and its reasons, then run it without `--dry-run`.
+3. At milestones, and before merging: `python devops/ci_cd/verify.py`. After a failure, fix it and re-run the scoped selection, not the whole gate.
 
-**Read a failure before changing code.** A suite prints `[OK]` and `[FAIL]` lines, and the run's `output.log` has every host line echoed as `[std] ...`. `Missing required token` often means the log text moved, not that the behavior broke: search for the token in `modules/` and run `test_log_contract.py`. A timeout on a cold build usually needs `--timeout-scale`, not a fix.
+**Read a failure before changing code.** A suite prints `[OK]` and `[FAIL]` lines, and echoes every host line it read as `[std] ...`, so the failing wait is visible in the suite's own output. `Missing required token` often means the log text moved, not that the behavior broke: search for the token in `modules/` and run `test_log_contract.py`. A timeout on a cold build usually needs `--timeout-scale`, not a fix.
 
 **Respect the shared working tree.**
 
@@ -409,4 +379,3 @@ python .agents/site/agent_run.py stop <run>
 - `devops/ci_cd/check_relevant.py` - the change-based selection and its area rules.
 - `devops/ci_cd/verify.py` - the full gate.
 - `.github/workflows/ci.yml`, `.github/workflows/nightly.yml` - the CI workflows.
-- `.agents/site/agent_run.py` - the run wrapper for agents.

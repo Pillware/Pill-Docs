@@ -208,6 +208,9 @@ The rendering pages use these words in one sense only. The [shared vocabulary](.
 | **overlay**              | what is drawn after the pass chain: debug lines, outlines, the grid, the gizmo                |
 | **shading method**       | how often the software renderer runs a material's shader: per triangle, per corner, per pixel |
 | **software renderer config**       | what one embedded device config's software renderer may draw                                                   |
+| **view**                 | anything that renders the scene from one viewpoint: a camera, an editor viewport or a shadow map           |
+| **role**                 | one named piece of shading information an optional feature supplies, such as how much light reaches a pixel |
+| **rendering layer**      | an optional part of a renderer that supplies or reads roles, such as ray tracing                           |
 
 ## Where should I read next?
 
@@ -215,8 +218,10 @@ The rendering pages use these words in one sense only. The [shared vocabulary](.
 | --------------------------------------------------------------------------- | ------------------------------------------------------------ |
 | why there are so many crates, and how Pill picks and reloads a renderer     | [Why rendering is split into crates and renderers](renderers_split.md) |
 | what the `rendering` system writes, and the rules every renderer follows    | [How each update is drawn](frame_drawing.md)                 |
+| what a pass is, where it writes, and how a chain is built and written down | [Render passes](render_passes.md)                            |
 | how the GPU renderer batches, binds and draws                               | [The GPU renderer](renderer.md)                              |
 | how the software renderer draws without a GPU, what an embedded device lets it draw, and the check that agrees it with the build | [The software renderer](software_renderer.md) |
+| how optional features such as ray tracing or an upscaler plug into a renderer, and how a build leaves them out | [Optional rendering providers](rendering_providers.md) |
 | what meshes, materials, shaders and lights are, and how they reach a renderer | [Rendering resources](rendering_resources.md)             |
 | how the editor's views, debug lines, picking and previews work              | [Surfaces and overlays](surfaces_and_overlays.md)            |
 | how a project's egui UI ends up on screen                                   | [User interface](user_interface.md)                          |

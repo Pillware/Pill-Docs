@@ -73,12 +73,12 @@ A failure is per asset and never fatal. A texture that does not upload, a shader
 
 The renderer falls back instead of failing. When it starts, before any asset store exists, it builds a **default shader and material** from the simple pipeline's lit shader: the vertex stage `common_shaders/default_vertex.wgsl` and the fragment `simple_pipeline/default_lit_fragment.wgsl`, embedded from the shared shader crate.
 
-| Situation                                        | What the instance draws with       |
-| ------------------------------------------------ | ---------------------------------- |
-| its mesh never uploaded                          | nothing: the instance is left out  |
-| its material never built                         | the default material               |
-| its material names no shader                     | the default shader                 |
-| its material names a shader that is not loaded   | the default shader, with a warning |
+| Situation                                      | What the instance draws with       |
+| ---------------------------------------------- | ---------------------------------- |
+| its mesh never uploaded                        | nothing: the instance is left out  |
+| its material never built                       | the default material               |
+| its material names no shader                   | the default shader                 |
+| its material names a shader that is not loaded | the default shader, with a warning |
 
 The default shader is a shader like any other, so a pass still has to draw it. A chain whose geometry pass writes the surface does (see [Which instances does a geometry pass draw?](#which-instances-does-a-geometry-pass-draw)). The PBR chain does not, so under the default pipeline a fallback instance is not visible.
 
@@ -119,18 +119,18 @@ The chain a project runs when it selects no pipeline of its own. The GPU rendere
 
 ```text
  order  pass                            kind        reads          writes
- ─────  ──────────────────────────────  ──────────  ─────────────  ────────
+ ─────  ──────────────────────────────  ──────────  ─────────────  ─────────────────
    0    pill.pbr.pass.opaque            geometry    -              hdr
-   0    pill.pbr.pass.skybox            skybox      (depth)        hdr       off until a sky is set
-   1    pill.pbr.pass.bloom             fullscreen  hdr            bloom     half size
+   0    pill.pbr.pass.sky               sky         depth          hdr
+   1    pill.pbr.pass.bloom             fullscreen  hdr            bloom (half size)
    2    pill.pbr.pass.bloom.composite   fullscreen  hdr, bloom     lit
    3    pill.pbr.pass.tonemap           fullscreen  lit            ldr
    4    pill.pbr.pass.lens              fullscreen  ldr, grain     surface
 ```
 
-The opaque pass draws the PBR shader's instances into `hdr`, keeping values above 1.0. Bloom takes the bright parts at half size, the composite adds them back, the tonemap brings the brightness into display range, and the lens pass adds grain, colour grading and a vignette as it writes the surface.
+The sky pass draws the scene's `SkyComponent` material when that material names the same shader, and is skipped otherwise. The opaque pass draws the PBR shader's instances into `hdr`, keeping values above 1.0. Bloom takes the bright parts at half size, the composite adds them back, the tonemap brings the brightness into display range, and the lens pass adds grain, colour grading and a vignette as it writes the surface.
 
-The pipeline's passes and shaders are installed by `pill_rendering_shaders::pipelines` (`pbr_pipeline`, `post_processing`, `skybox`). The GPU renderer's `config` module re-exports them.
+The pipeline's passes and shaders are installed by `pill_rendering_shaders::pipelines` (`pbr_pipeline`, `post_processing`, `sky`). The GPU renderer's `config` module re-exports them.
 
 ## How is the pass chain turned into GPU objects?
 
@@ -147,13 +147,14 @@ When it rebuilds, it walks the chain in order and builds one slot per pass:
 | --------------------- | -------------------------------------------------------- | --------------------------------------- |
 | `Drawable`            | the pass names a shader the renderer built               | a pipeline for the pass's own targets   |
 | `Unshaded`            | a geometry pass with no shader, writing only the surface | nothing: each material's pipeline draws |
+| `NoSky`               | a sky pass with no sky to draw                           | nothing: the frame keeps its clear      |
 | `Unsupported(reason)` | the pass cannot work                                     | the reason, logged once                 |
 
 A pass is refused, and named once in the log with `pass not drawn; the chain runs without it`, when:
 
-- it is a geometry or skybox pass with a `target_scale` above 1. Both use the surface's full-size depth buffer, and every attachment of a render pass must have the same size;
+- it is a geometry or sky pass with a `target_scale` above 1. Both use the surface's full-size depth buffer, and every attachment of a render pass must have the same size;
 - it is a geometry pass with no shader that writes an offscreen target. Material pipelines are built for the surface's format;
-- it is a fullscreen pass with no shader, or a skybox pass with no material or shader;
+- it is a fullscreen pass with no shader;
 - it reads a target no earlier pass declared;
 - its shader is not loaded, or did not build.
 
@@ -186,12 +187,12 @@ A chain with nothing recordable in it still plans one empty pass, `frame.clear`,
 
 Through four fixed bind groups, and a packing rule that walks the shader's own slot list.
 
-| Group | Holds                                                                  | Bound                                                                    |
-| ----- | ---------------------------------------------------------------------- | ------------------------------------------------------------------------ |
-| 0     | engine parameters at binding 0, the light block at binding 1           | when the shader declares `engine_parameters`                             |
-| 1     | the camera                                                             | when the shader declares `camera_parameters`                             |
-| 2     | the material's (or pass's) parameters                                  | per material in a geometry pass, per pass in a fullscreen or skybox pass |
-| 3     | the material's (or pass's) textures and samplers                       | the same                                                                 |
+| Group | Holds                                                        | Bound                                                                 |
+| ----- | ------------------------------------------------------------ | --------------------------------------------------------------------- |
+| 0     | engine parameters at binding 0, the light block at binding 1 | when the shader declares `engine_parameters`                          |
+| 1     | the camera                                                   | when the shader declares `camera_parameters`                          |
+| 2     | the material's (or pass's) parameters                        | per material in a geometry pass; the scene's material in a matched fullscreen pass; the pass's own otherwise |
+| 3     | the material's (or pass's) textures and samplers             | the same, except that a matched post-processing pass keeps its own texture group |
 
 - **Engine parameters** are rewritten for each surface: the fog colour and density (always zero today, because no frontend sets fog), the frame's size in pixels, and the time (seconds, delta, frame number). The shared HLSL `EngineParams` in `common.hlsl` declares only the fog pair.
 - **The light block** sits beside them in group 0, so every lit shader reads it without a group of its own. Its HLSL form is `LightParams` in `common.hlsl`; [How are lights packed?](frame_drawing.md#how-are-lights-packed) lists the fields.
@@ -230,6 +231,105 @@ By slot name, against the shader's texture slots. Each slot names its texture bi
 
 A pass binds both `textures` (assets) and `inputs` (targets). A slot named in both takes the input, which is the picture an earlier pass of the same chain produced.
 
+## How does a scene get a sky?
+
+A scene stands in a sky by giving an entity a `SkyComponent`: a handle to a
+sky material. A sky material is an ordinary `Material` - one of the two sky
+shaders with a panorama in its `sky` slot and the `sky_tint`,
+`sky_exposure` and `sky_rotation` parameters that shader reads - so a
+project writes it as a `.material` file, builds it with
+`pill_rendering_shaders::sky::sky_material`, or starts from the
+`materials/pill.pbr.material.sky` the shaders crate ships. A Radiance `.hdr`
+imports as an `Equirect` texture when its `.meta` says so, so the panorama keeps
+the values above 1 where its lamps are.
+
+Three things follow from that one component:
+
+- **the picture behind the scene.** The chain installs an enabled sky pass
+  right after the lit pass, and the scene's material reaches it through the
+  frame: the frame finds the first sky pass the chain runs, compares the
+  shader it names with the shader the material names, and carries the sky - the
+  material, with its panorama and appearance - only when the two agree. The
+  renderer binds that material for the pass the way it binds a mesh's material,
+  so the pass keeps only the shader the chain accepts and a scene that swaps or
+  edits its sky rebuilds no chain. The pass draws a fullscreen triangle at the
+  far plane and tests it against the depth the geometry wrote, so the sky shows
+  only where nothing else did. Nothing is authored at runtime: no system writes
+  the chain, so an editor lists the material like any other and a hot reload of
+  it reaches the sky. A material with another shader, a chain with no sky
+  pass, a switched-off pass and a material with no panorama each skip the sky
+  and log one line saying which of them it was.
+- **the light the sky gives the scene.** Each lit pixel takes its ambient light
+  from the part of the panorama its normal faces, divided by pi, so a surface
+  facing a bright window is lit by it and one facing a dark corner is not. The
+  frame also folds the panorama's *average* into the ambient term - that is what
+  a scene with a sky and no per-pixel sampling draws with - so the shader takes
+  that average back out before adding the directed value, and the sky is never
+  counted twice. A scene with neither is unchanged.
+- **what a traced reflection sees when it misses.** A reflected ray that leaves
+  the scene returns the part of the panorama it points at, drawn with the same
+  exposure, tint and rotation as the sky pass, so a polished surface shows the
+  room around it rather than one colour.
+
+Both of those read the panorama from one place. An equirectangular texture the
+renderer uploads is also copied into a **texel buffer** - a storage buffer of
+its own texels, one `Rgba16Float` texel per two `u32`s - because the ray
+tracing pass builds its descriptor set by hand and has no sampler and no image
+view to give a shader. The buffer holds any whole image; today the sync copies
+equirectangular ones, which are the images something reads by direction.
+That buffer is bound in the camera group (`5` for the texels, `6` for the block
+saying how the sky is drawn) for the lit shaders, and on the reflection pass's
+own set for the ray generation stage. The direction-to-texel rule is stated once
+in Rust, as `equirect_footprint` beside `equirect_uv`, and repeated in the two
+shaders that read the buffer.
+
+What is not built yet: a **prefiltered** sky. The texel buffer has no mips, so a
+rough metal reflects as sharp a sky as a mirror, and there is no split-sum
+specular chain; the specular half of a sky-lit surface is the traced reflection.
+
+## How does a post-processing pass get a scene's material?
+
+The same way the sky does: the chain declares the pass and its shader, the
+scene declares the values, and the frame carries them to the renderer as one
+material per pass. The scene's half is a `PostProcessingComponent`, which names
+a `PostProcessProfile` - a `.post_profile` asset listing materials. The shaders
+crate ships one default material per built-in pass and a profile that lists
+them; `post_processing::install` imports both and builds each pass from its
+material's values, so a pass no scene overrides draws exactly what the shipped
+file says.
+
+- **Matching is by shader.** A material matches the running fullscreen pass
+  whose shader equals its own, because a material's bind groups are built from
+  its shader's layout and fit no other pipeline. A material that names another
+  shader, or one no running pass uses, is reported once and skipped.
+- **The pass keeps its textures.** A matched pass binds the material's
+  parameter group in place of its own and keeps the texture group holding what
+  earlier passes wrote (`hdr`, `bloom`, `ldr`, ...). The sky is the one
+  exception, because its material's textures are the panorama it draws.
+- **The frame carries keys, the renderer binds objects.** `RenderFrame`
+  carries a `PostProcessMaterial` per match - the shader key, the material key
+  and the material's name - and the renderer resolves each to the object the
+  store built, once per frame. A profile swap therefore rebuilds no chain.
+- **Value-only edits are rewritten, not rebuilt.** When a material's shader and
+  texture bindings are the ones its GPU object was built from, the sync writes
+  the new values into the buffer the shader already reads. A new shader or a
+  different texture still builds a new object.
+
+The chain log names the material a pass draws with: an entry reads
+`pill.pbr.pass.tonemap(1)/pill.pbr.material.tonemap`.
+
+Each post shader declares **named** `Scalar` slots, and a material sets them by name. The
+shipped materials are therefore also the list of what a project can tune: the bloom
+prefilter reads `threshold` and `knee`, the bloom composite reads `strength`, the tonemap
+reads `contrast`, `shoulder`, `hdr_max`, `mid_grey_in` and `mid_grey_out`, and the lens
+reads `barrel_k1`, `vignette_strength`, `chromatic_aberration`, `gamma_red`, `gamma_green`,
+`gamma_blue`, `grade_edge0`, `grade_edge1`, `grade_mix`, `grain_amplitude`,
+`grain_pixels_per_texel` and `grain_tile_size`. The tonemap solves its curve constants from
+those five values inside the shader, so the pass carries numbers a person can set instead
+of a precomputed curve. The files are `materials/pill.pbr.material.*` and
+`profiles/pill.pbr.post_profile.default`, under
+`pill_rendering_core/modules/runtime/shaders/res/`.
+
 ## Can the GPU renderer trace rays?
 
 Yes, for shadows and reflections, but only when it was built with that option. Hardware ray tracing is a **build option**: `modules.pill_renderer.build.ray_tracing: true` in the project's settings turns on the `ray_tracing` cargo feature. It is off by default, so an ordinary build carries no ray tracing code and opens the device it always did.
@@ -242,13 +342,21 @@ A run traces rays only when three things hold, and the startup log says which on
 
 When everything holds, the log line is `ray tracing | state=on`.
 
+**The provider host.** Ray tracing is the first provider the renderer hosts. It declares itself before the device exists - its name, its backend, the device features it wants, the roles it fills and how finely it works - and the renderer's host asks four gates in order: compile (is the code in this build?), project (did the project ask for it?), device (can this instance run it?) and update (does the game want it this frame?). The first gate that says no is the one printed, once per provider:
+
+```text
+rendering provider | provider="ray_tracing" state="off" gate="compile" reason="feature not compiled"
+```
+
+The device request is built from the declarations of the providers that can run, so a build without the feature asks for nothing it cannot use, and the answer is taken once instead of twice. The line above sits beside the `ray tracing` line, which keeps its exact text.
+
 **Shadows.** A traced pass writes a mask of how much of the first directional light reaches each pixel, and the PBR shader multiplies that light by it. When the pass does not run, the mask reads as fully lit, so a build without ray tracing draws unshadowed light. There are no shadow maps: without ray tracing, nothing casts a shadow.
 
-**Reflections.** A second traced pass shoots one ray per pixel and writes the colour it finds. The PBR shader blends it in by how metallic and smooth the material is, so a matte surface is unchanged and a polished one shows what it faces.
+**Reflections.** A second traced pass finds the surface each pixel shows, mirrors the camera ray about that surface's normal, and writes the colour the mirrored ray finds, lit by the scene's first light - or, when the mirrored ray leaves the scene, the part of the sky panorama it points at. The PBR shader blends it in by how metallic and smooth the material is, so a matte surface is unchanged and a polished one shows what it faces.
 
-**Switching them per update.** The project decides with the `RayTracedShadows` and `RayTracedReflections` resources. Both default to on, so a build that can trace does. The values travel in the render frame, so the renderer never reads the world for them. A renderer that cannot trace ignores them. Play leaves them alone, because they are a viewing setting rather than project state.
+**Switching them per update.** The project decides with the `RayTracedShadows` and `RayTracedReflections` resources. Both default to on, so a build that can trace does. The render frame carries one toggle set keyed by role name - `shadow_visibility` and `reflection_colour` - rather than a boolean per feature, so a renderer never reads the world for it and a project can drop a role without a new field. A provider runs while any role it fills is wanted. A renderer that cannot trace ignores the set. Play leaves them alone, because they are a viewing setting rather than project state.
 
-**The shaders.** Six stages live in the GPU renderer's own `res/shaders/raytracing/`: a ray generation, miss and closest-hit stage for shadows, and the same three for reflections. WGSL cannot express these stages, so they cook to SPIR-V (`.spv`) instead, and are embedded when the renderer is built. Editing one reloads the renderer rather than hot reloading the shader.
+**The shaders.** Six stages live in the GPU renderer's own `res/shaders/raytracing/`: a ray generation, miss and closest-hit stage for shadows, and the same three for reflections. They cook to SPIR-V (`.spv`), because the renderer records the dispatch with raw Vulkan (`vkCmdTraceRaysKHR`), which takes SPIR-V modules and nothing else. wgpu 31's own ray tracing pipeline is not a replacement yet: it parses its stages through naga, which refuses a SPIR-V ray tracing module with `UnsupportedCapability(RayTracingKHR)`, so it would need all six stages in WGSL first. A WGSL pipeline does build and dispatch through wgpu 31's API - its miss stage runs and its payload round-trips - but on the machine that tried it (wgpu 31.0.1 over Vulkan) no ray ever reached geometry, with no validation error, so the port of the passes waits until that is understood. Editing a stage reloads the renderer rather than hot reloading the shader.
 
 If building the acceleration structures fails, the log says `ray tracing structures are off`, and the update draws without traced shadows and reflections. A driver problem never stops the picture.
 
@@ -271,7 +379,7 @@ The renderer logs under `engine::rendering`. Set `engine::rendering: debug` unde
 | `pass not drawn; the chain runs without it`         | a pass was refused, with the reason                                       |
 | `surface N first frame presented`                   | surface `N` presented for the first time                                  |
 | `material ... names a shader that is not loaded`    | a material fell back to the default shader                                |
-| `ray tracing | state=...`                           | whether this run traces rays, and why not                                 |
+| `ray tracing                                        | state=...`                                                                | whether this run traces rays, and why not |
 | `renderer reattached to the window`                 | the renderer was hot reloaded and is drawing again (`engine::hot_reload`) |
 | `rendering paused` / `rendering resumed`            | the data layout changed and the renderer could not, or now can, follow    |
 
@@ -310,34 +418,36 @@ See [Profiling](../other/profiling.md) for Tracy and [Environment variables](../
 - **Under the PBR chain, unclaimed instances are not drawn**, and neither are the default-material fallbacks (see [Which instances does a geometry pass draw?](#which-instances-does-a-geometry-pass-draw)).
 - **No surface reports HDR output.** `RenderCapabilities::hdr` is `false`.
 - **Meshes import from `.obj` only.**
+- **A build carries two wgpu versions.** The renderer links wgpu 31, and the editor's `egui-wgpu` painter still requires wgpu 30, so a development or editor build links both. They never share a device or a resource, and `devops/tests/crate_budget.json` names the duplicate versions so the second copy stays a visible decision.
 
 ## Where does each part live?
 
 All paths below are inside `modules/extensions/rendering/pill_renderer/modules/runtime/` unless they start with `modules/`.
 
-| What                                                     | Where                                                         |
-| -------------------------------------------------------- | ------------------------------------------------------------- |
-| The crate root, `register`, installing the PBR pipeline  | `src/pill_renderer.rs`                                        |
-| The `rendering` system                                   | `src/frame.rs`                                                |
-| `Renderer::render` and per-surface recording             | `src/renderer.rs`                                             |
-| Asset sync, the default shader and material              | `src/rendering_resources_manager.rs`                          |
-| GPU copies of each asset type, the bind group layouts    | `src/resources/`                                              |
-| The draw queue                                           | `src/render_queue.rs`                                         |
-| The sort key                                             | `modules/extensions/rendering/pill_rendering_core/modules/runtime/core/src/draw_order.rs` |
-| Instance matrices; instanced drawing                     | `src/instance.rs`, `src/drawers/mesh_drawer.rs`               |
-| Pass objects, offscreen targets, planning                | `src/chain.rs`, `src/resources/renderer_pass.rs`              |
-| The PBR, simple, post-processing and sky pipelines       | `modules/extensions/rendering/pill_rendering_core/modules/runtime/shaders/src/pipelines/` |
-| Swapchains and present modes                             | `src/surface.rs`                                              |
-| The overlay                                              | `src/overlay/`                                                |
-| Snapshots: picks and previews                            | `src/snapshot.rs`, `src/readback.rs`                          |
-| The UI painter                                           | `src/ui/`                                                     |
-| Ray tracing                                              | `src/ray_tracing/`, `res/shaders/raytracing/`                 |
-| GPU profiling                                            | `src/profiler.rs`                                             |
-| The shader reload export                                 | `src/shader_hot_reload.rs`                                    |
-| The attach and detach exports                            | `src/module_entry.rs`                                         |
+| What                                                    | Where                                                                                     |
+| ------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| The crate root, `register`, installing the PBR pipeline | `src/pill_renderer.rs`                                                                    |
+| The `rendering` system                                  | `src/frame.rs`                                                                            |
+| `Renderer::render` and per-surface recording            | `src/renderer.rs`                                                                         |
+| Asset sync, the default shader and material             | `src/rendering_resources_manager.rs`                                                      |
+| GPU copies of each asset type, the bind group layouts   | `src/resources/`                                                                          |
+| The draw queue                                          | `src/render_queue.rs`                                                                     |
+| The sort key                                            | `modules/extensions/rendering/pill_rendering_core/modules/runtime/core/src/draw_order.rs` |
+| Instance matrices; instanced drawing                    | `src/instance.rs`, `src/drawers/mesh_drawer.rs`                                           |
+| Pass objects, offscreen targets, planning               | `src/chain.rs`, `src/resources/renderer_pass.rs`                                          |
+| The PBR, simple, post-processing and sky pipelines      | `modules/extensions/rendering/pill_rendering_core/modules/runtime/shaders/src/pipelines/` |
+| Swapchains and present modes                            | `src/surface.rs`                                                                          |
+| The overlay                                             | `src/overlay/`                                                                            |
+| Snapshots: picks and previews                           | `src/snapshot.rs`, `src/readback.rs`                                                      |
+| The UI painter                                          | `src/ui/`                                                                                 |
+| Ray tracing                                             | `src/ray_tracing/`, `res/shaders/raytracing/`                                             |
+| GPU profiling                                           | `src/profiler.rs`                                                                         |
+| The shader reload export                                | `src/shader_hot_reload.rs`                                                                |
+| The attach and detach exports                           | `src/module_entry.rs`                                                                     |
 
 ## Where to read next
 
 - [Rendering resources](rendering_resources.md): how materials, shaders and textures reach the renderer.
 - [Surfaces and overlays](surfaces_and_overlays.md): several windows, the overlay, picking and previews.
 - [The software renderer](software_renderer.md): the same render frame, drawn without a GPU.
+- [Optional rendering providers](rendering_providers.md): how ray tracing, DLSS and similar features plug into the renderer, and how a build leaves them out.

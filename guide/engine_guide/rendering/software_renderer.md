@@ -20,7 +20,7 @@ This page assumes you have read [How each update is drawn](frame_drawing.md). It
   5. clear, then run the chain
         │   geometry pass ──────── every instance, rasterized and depth-tested
         │   fullscreen pass ────── its shader once per pixel, if it has generated code
-        │   skybox pass ────────── per pixel, or a clear colour, as the config allows
+        │   sky pass ────────── per pixel, or a clear colour, as the config allows
   6. the UI, then debug lines and labels
         │
         ▼
@@ -61,11 +61,11 @@ For each instance, the rasterizer:
 
 A **shading method** says how often the renderer runs a material's shader. More often looks better and costs more.
 
-| Shading method | The shader runs                      | Looks like                                                    | Costs                               |
-| -------------- | ------------------------------------ | ------------------------------------------------------------- | ----------------------------------- |
-| `flat`         | once per triangle, from its face     | faceted: each triangle one colour (texture still applies)     | one dot product per triangle        |
-| `gouraud`      | once per corner, blended across      | smooth shading, no sharp highlights                           | three shader runs per triangle      |
-| `per_pixel`    | once per covered pixel               | normal maps, toon ramps, specular highlights                  | one shader run per pixel            |
+| Shading method | The shader runs                  | Looks like                                                | Costs                          |
+| -------------- | -------------------------------- | --------------------------------------------------------- | ------------------------------ |
+| `flat`         | once per triangle, from its face | faceted: each triangle one colour (texture still applies) | one dot product per triangle   |
+| `gouraud`      | once per corner, blended across  | smooth shading, no sharp highlights                       | three shader runs per triangle |
+| `per_pixel`    | once per covered pixel           | normal maps, toon ramps, specular highlights              | one shader run per pixel       |
 
 The shading method a material draws at comes from three places:
 
@@ -125,14 +125,14 @@ That turns on the renderer's `interpreter` cargo feature, which links the `pill_
 
 Because an embedded device must compile only what it runs, and two of the crates link naga. Each crate sits in `modules/extensions/rendering/pill_software_renderer/modules/runtime/`:
 
-| Crate                           | Folder                      | What it is                                                             | In an embedded device build                  |
-| ------------------------------- | --------------------------- | ---------------------------------------------------------------------- | -------------------------------------------- |
+| Crate                           | Folder                      | What it is                                                            | In an embedded device build                  |
+| ------------------------------- | --------------------------- | --------------------------------------------------------------------- | -------------------------------------------- |
 | `pill_software_renderer`        | `runtime/core`              | the renderer: rasterizer, shading methods, targets, texture cache, UI | yes                                          |
-| `pill_software_renderer_config` | `runtime/config`            | the software renderer config, the fallbacks and the check's logic      | yes                                          |
-| `pill_shader_runtime`           | `runtime/shader_runtime`    | the maths generated shaders call; `no_std`, `libm` only                | yes                                          |
-| `pill_shader_generated`         | `runtime/shader_generated`  | the built-in shaders as generated Rust                                 | yes                                          |
-| `pill_dev_interpreter`          | `runtime/dev_interpreter`   | runs a shader from its WGSL text; links naga                           | no: only with the `interpreter` build option |
-| `pill_shader_translator`        | `runtime/shader_translator` | the translator and the `pill_shader_check` command; links naga         | no: a tool on your machine                   |
+| `pill_software_renderer_config` | `runtime/config`            | the software renderer config, the fallbacks and the check's logic     | yes                                          |
+| `pill_shader_runtime`           | `runtime/shader_runtime`    | the maths generated shaders call; `no_std`, `libm` only               | yes                                          |
+| `pill_shader_generated`         | `runtime/shader_generated`  | the built-in shaders as generated Rust                                | yes                                          |
+| `pill_dev_interpreter`          | `runtime/dev_interpreter`   | runs a shader from its WGSL text; links naga                          | no: only with the `interpreter` build option |
+| `pill_shader_translator`        | `runtime/shader_translator` | the translator and the `pill_shader_check` command; links naga        | no: a tool on your machine                   |
 
 `pill_shader_runtime` is also its own crate so that generated code can depend on it without depending on the renderer. A bundle's generated code links it the same way the built-ins do.
 
@@ -160,11 +160,11 @@ The cache is keyed by asset key, which includes the asset's generation, so a slo
 
 Yes, within what the software renderer config allows. The software renderer installs no pipeline of its own. It draws whatever chain the project selected, or the built-in chain when the project selected nothing: one geometry pass that draws every instance through its own material.
 
-| Pass kind    | What the software renderer does                                                                                      |
-| ------------ | -------------------------------------------------------------------------------------------------------------------- |
-| `Geometry`   | rasterizes every instance into the pass's target, with the pass's cull and depth settings. A scaled geometry pass is refused, because it could not share the depth buffer. |
+| Pass kind    | What the software renderer does                                                                                                                                                                         |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Geometry`   | rasterizes every instance into the pass's target, with the pass's cull and depth settings. A scaled geometry pass is refused, because it could not share the depth buffer.                              |
 | `Fullscreen` | runs the pass's shader once per pixel of its target, if the shader has generated code. Any other fullscreen pass is reported once and skipped, so post-processing shaders such as bloom do not run yet. |
-| `Skybox`     | draws the sky per pixel where the config's `skybox` allows it; otherwise wipes the target to a clear colour (`skybox_to_clear_colour`). |
+| `Sky`        | draws the sky per pixel where the config's `sky` allows it; otherwise wipes the target to a clear colour (`sky_to_clear_colour`).                                                                       |
 
 **Offscreen targets** hold `RGBA8` or `RGBA16F` pixels, sized from the display and the scale of the pass that names them, in the format the config allows. A config with no offscreen memory allocates none, and the pass that wanted one is reported once instead of failing the update.
 
@@ -194,13 +194,13 @@ The window's size never changes the display. Resizing the window only stretches 
 
 ## How much memory does it use?
 
-| What                       | Cost                                                    | At 240x240           |
-| -------------------------- | ------------------------------------------------------- | -------------------- |
-| the framebuffer            | `width * height * 2` bytes of RGB565                     | 112.5 KiB            |
-| the depth buffer           | `width * height * 2` bytes of 16-bit depth               | 112.5 KiB            |
-| a second framebuffer       | the same as the first, only with double buffering        | 112.5 KiB            |
-| a cached texture in RAM    | `width * height * 2` bytes, plus a third for a mip chain | depends on the texture |
-| an offscreen target        | `width * height * 4` in `RGBA8`, `* 8` in `RGBA16F`      | 225 KiB in `RGBA8`   |
+| What                    | Cost                                                     | At 240x240             |
+| ----------------------- | -------------------------------------------------------- | ---------------------- |
+| the framebuffer         | `width * height * 2` bytes of RGB565                     | 112.5 KiB              |
+| the depth buffer        | `width * height * 2` bytes of 16-bit depth               | 112.5 KiB              |
+| a second framebuffer    | the same as the first, only with double buffering        | 112.5 KiB              |
+| a cached texture in RAM | `width * height * 2` bytes, plus a third for a mip chain | depends on the texture |
+| an offscreen target     | `width * height * 4` in `RGBA8`, `* 8` in `RGBA16F`      | 225 KiB in `RGBA8`     |
 
 The framebuffer and the depth buffer are allocated at start-up, and both must fit in one unbroken run of free memory. That is what the config's `surface_budget_bytes` describes, and what the capability check measures at `max_resolution`.
 
@@ -247,7 +247,7 @@ A config is plain data, and nothing asks the hardware. The numbers live in the e
 > offscreen_memory: unavailable
 > texture_ram_budget_bytes: 8192
 > double_buffering: unavailable
-> skybox: clear_or_gradient
+> sky: clear_or_gradient
 > filtering: nearest
 > max_resolution: [240, 240]
 > ```
@@ -279,7 +279,7 @@ A **fallback** is a fixed substitute for something the config cannot draw. Some 
 | Fallback                    | What changes                                                                              | Allowed by default |
 | --------------------------- | ----------------------------------------------------------------------------------------- | ------------------ |
 | `shading_method_capped`     | a shading method is lowered to the highest one the config allows                          | yes                |
-| `skybox_to_clear_colour`    | a skybox becomes a clear colour                                                           | yes                |
+| `sky_to_clear_colour`       | a sky becomes a clear colour                                                              | yes                |
 | `bilinear_to_nearest`       | bilinear filtering becomes nearest                                                        | yes                |
 | `mipmaps_dropped`           | a texture's mipmaps are dropped                                                           | yes                |
 | `project_shader_to_default` | a project's own shader does not run on the embedded device; the material draws without it | yes                |
@@ -321,11 +321,11 @@ Applying the config and the plan changes five things:
 - **The largest surface** is `max_resolution`: the renderer allocates its framebuffer and depth buffer at the smaller of that size and the size the display driver reports.
 - **`double_buffering`** decides how each finished picture reaches the display:
 
-| `double_buffering`  | How each finished picture reaches the display                                                      |
-| ------------------- | ------------------------------------------------------------------------------------------------ |
-| `unavailable`       | one framebuffer: drawing and the transfer to the display take turns                                |
+| `double_buffering`  | How each finished picture reaches the display                                                                                                 |
+| ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| `unavailable`       | one framebuffer: drawing and the transfer to the display take turns                                                                           |
 | `internal_strips`   | the picture goes out in strips through a second buffer in internal RAM, while the next strip is drawn; only for a display that accepts strips |
-| `psram_framebuffer` | a second framebuffer in PSRAM: the display reads one picture while the next one is drawn           |
+| `psram_framebuffer` | a second framebuffer in PSRAM: the display reads one picture while the next one is drawn                                                      |
 
 > **Example:** the C6 embedded device draws flat by default. A material whose plan names Gouraud still draws at Gouraud on a C6, because the config allows both shading methods and the plan's answer is not lowered to the default. The cube example's `esp32_c6_gouraud` build target sets `default_shading_method: gouraud`, which changes the materials that ask for no shading method of their own: they draw at Gouraud, while a material that asks for flat, or whose plan says flat, still draws flat. A flat-against-Gouraud comparison is one build apart.
 
@@ -360,12 +360,12 @@ The same value can be written as `engine.display_size: [240, 280]` in `project_s
 
 ## Where is this configured?
 
-| Setting or file                                                                         | Where                                                                  | What it does                                                         |
-| --------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- | -------------------------------------------------------------------- |
-| `modules.pill_software_renderer.build.interpreter`                                      | `project_settings.yaml`                                                | links the interpreter, for live shader edits in development; off by default |
-| `engine.display_size`                                                                   | `project_settings.yaml`                                                | the display's size outside an embedded device; empty keeps 240x240  |
-| `build_target_overrides.embedded_device.targets.<name>.modules.pill_software_renderer` | `project_settings.yaml`                                                | one build target's software renderer config choices                  |
-| `pill_software_renderer.yaml`                                                           | `modules/frontends/pill_embedded/res/embedded_device_configs/<name>/` | one embedded device's software renderer file: its capabilities and default choices |
+| Setting or file                                                                        | Where                                                                 | What it does                                                                       |
+| -------------------------------------------------------------------------------------- | --------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
+| `modules.pill_software_renderer.build.interpreter`                                     | `project_settings.yaml`                                               | links the interpreter, for live shader edits in development; off by default        |
+| `engine.display_size`                                                                  | `project_settings.yaml`                                               | the display's size outside an embedded device; empty keeps 240x240                 |
+| `build_target_overrides.embedded_device.targets.<name>.modules.pill_software_renderer` | `project_settings.yaml`                                               | one build target's software renderer config choices                                |
+| `pill_software_renderer.yaml`                                                          | `modules/frontends/pill_embedded/res/embedded_device_configs/<name>/` | one embedded device's software renderer file: its capabilities and default choices |
 
 ## Where does each part live?
 

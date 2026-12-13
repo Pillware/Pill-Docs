@@ -365,7 +365,7 @@ python devops/tests/test_project_editor_crate.py
 python devops/tests/test_project_editor_crate.py
 ```
 
-Run both through the run wrapper (`.agents/site/agent_run.py start ... -- <command>`), and build nothing else between the editor build and its suite, as [Editor inside the engine](editor.md#why-must-the-editor-be-built-right-before-it-runs) explains. The discovery rules have unit tests in `pill_development_host`'s `config.rs` (`resolves_editor_crates_by_convention`, `refuses_editor_crates_in_the_module_list`, and the `project_editor_crate_tests` and `editor_module_tests` modules).
+Build nothing else between the editor build and its suite, as [Editor inside the engine](editor.md#why-must-the-editor-be-built-right-before-it-runs) explains. The discovery rules have unit tests in `pill_development_host`'s `config.rs` (`resolves_editor_crates_by_convention`, `refuses_editor_crates_in_the_module_list`, and the `project_editor_crate_tests` and `editor_module_tests` modules).
 
 ## Which log lines show what happened?
 

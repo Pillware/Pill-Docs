@@ -18,21 +18,25 @@ This page explains each resource from the engine's side, and follows a shader fr
   MeshRendererComponent ── handles ─────────────────────────────┤
   DirectionalLightComponent                    Shader ◄──┐│    │
   AmbientLightComponent                        Material ─┘┘ ◄──┘
-                                               RenderPass ── may name a Material
+  SkyComponent ── handles ─────────────────────────────────────┘
+  PostProcessingComponent ── handles ──────►   PostProcessProfile ── lists Materials
+                                               RenderPass ── names a Shader and its own parameters
   RenderingManager (resource) ── selects ───►  RenderingPipeline ── lists RenderPasses
 ```
 
 ## Which components draw a scene?
 
-Five components, plus the engine's transform.
+Seven components, plus the engine's transform.
 
-| Component                   | Fields                                              | Defined in               | What reads it                          |
-| --------------------------- | --------------------------------------------------- | ------------------------ | -------------------------------------- |
-| `TransformComponent`        | `translation`, `rotation`, `scale`                  | the engine               | every other row: it places the entity  |
-| `CameraComponent`           | `enabled`, `priority`, `vertical_fov`, `near`, `far`, `orthographic`, `orthographic_height` | the renderer contract | the camera choice for each surface |
-| `MeshRendererComponent`     | `mesh`, `material` (asset handles)                  | the data crate           | instance collection                    |
-| `DirectionalLightComponent` | `color`, `intensity`, `casts_shadows`               | the data crate           | the light block                        |
-| `AmbientLightComponent`     | `color`, `intensity`                                | the data crate           | the light block                        |
+| Component                   | Fields                                                                                      | Defined in            | What reads it                         |
+| --------------------------- | ------------------------------------------------------------------------------------------- | --------------------- | ------------------------------------- |
+| `TransformComponent`        | `translation`, `rotation`, `scale`                                                          | the engine            | every other row: it places the entity |
+| `CameraComponent`           | `enabled`, `priority`, `vertical_fov`, `near`, `far`, `orthographic`, `orthographic_height` | the renderer contract | the camera choice for each surface    |
+| `MeshRendererComponent`     | `mesh`, `material` (asset handles)                                                          | the data crate        | instance collection                   |
+| `DirectionalLightComponent` | `color`, `intensity`, `casts_shadows`                                                       | the data crate        | the light block                       |
+| `AmbientLightComponent`     | `color`, `intensity`                                                                        | the data crate        | the light block                       |
+| `SkyComponent`              | `material` (an asset handle)                                                                | the data crate        | the chain's sky pass                  |
+| `PostProcessingComponent`   | `profile` (an asset handle)                                                                 | the data crate        | the frame's post-processing match     |
 
 **Why is the camera in the contract, not the data crate?** Because every renderer must draw through a camera, whatever data crate it uses. The render frame copies each surface's camera, so the contract has to know its type. The data crate registers it with the rest, through `register_contract_components`, so a project still meets it next to the other rendering components.
 
@@ -40,28 +44,33 @@ Five components, plus the engine's transform.
 
 ## Which assets does rendering use?
 
-Six asset types, all defined in the data crate.
+Seven asset types, all defined in the data crate.
 
-| Asset               | What it is                                                                      | Imported from                         |
-| ------------------- | ------------------------------------------------------------------------------- | ------------------------------------- |
-| `Mesh`              | vertices and triangles                                                          | `.obj`, with import settings in `.obj.meta` (`flip_v`, `calculate_tangents`) |
-| `Texture`           | an image, with a kind: `Color`, `Normal`, `Equirect` or `Cubemap`               | an image file and its `.meta`         |
-| `Shader`            | a vertex and fragment stage pair, and the slots it reads                        | `.hlsl` and its `.hlsl.meta`          |
-| `Material`          | a shader, the values for its slots, the textures for its texture slots, and a `rendering_order` | a `.material` file, or code |
-| `RenderPass`        | one drawing step: its kind, target, inputs, shader or material, and settings    | a `.render_pass` file, or code        |
-| `RenderingPipeline` | an ordered list of passes, each switchable on or off                            | a file, or code                       |
+| Asset               | What it is                                                                                      | Imported from                                                                |
+| ------------------- | ----------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| `Mesh`              | vertices and triangles                                                                          | `.obj`, with import settings in `.obj.meta` (`flip_v`, `calculate_tangents`) |
+| `Texture`           | an image, with a kind: `Color`, `Normal`, `Equirect` or `Cubemap`                               | an image file and its `.meta`                                                |
+| `Shader`            | a vertex and fragment stage pair, and the slots it reads                                        | `.hlsl` and its `.hlsl.meta`                                                 |
+| `Material`          | a shader, the values for its slots, the textures for its texture slots, and a `rendering_order` | a `.material` file, or code                                                  |
+| `RenderPass`        | one drawing step: its kind, target, inputs, shader or material, and settings                    | a `.render_pass` file, or code                                               |
+| `RenderingPipeline` | an ordered list of passes, each switchable on or off                                            | a `.pipeline` file, or code                                                  |
+| `PostProcessProfile` | the materials a scene's post-processing passes draw with, one per pass shader                   | a `.post_profile` file, or code                                              |
 
 A `MeshRendererComponent` holds a `Handle<Mesh>` and a `Handle<Material>`, never the data. Many entities can share one mesh and one material, and a renderer batches them together because they share it.
+
+**`RenderPass` and `RenderingPipeline` are how a frame is drawn.** [Render passes](render_passes.md) is their reference: the three kinds of pass, where a pass writes, how it names a picture an earlier pass wrote, and the file each one is written in.
 
 **`RenderingManager`** is the world resource that selects the pipeline. `set_pipeline` selects one, and `clear` goes back to the built-in chain. `set_append_pipeline` and `clear_append_pipeline` let another owner add passes after the chain without replacing it (see [Surfaces and overlays](surfaces_and_overlays.md#how-does-an-owner-add-a-pass-without-replacing-the-chain)).
 
 ### Which materials exist before a project adds any?
 
-Three groups, each installed by a different crate:
+Five groups, each installed by the crate that owns the files:
 
 - **The default material**, `pill.pbr.material`, and the **fallback textures**, `default_color.png` and `default_normal.png`. They live in the data crate's `res/`, because they are data a project loads by name. The default material sets the PBR shader's slots to neutral values: white for colours, `1.0` for scalars, which leave any bound map unchanged.
 - **The built-in materials**: unlit, lambert and toon, with their shaders. They are the cheapest materials the engine ships, and the simplest the software renderer can draw. `pill_rendering_shaders` defines them, and the GPU renderer installs them when it registers. A material file can name one by its fixed guid.
 - **The PBR pipeline and its shaders**, installed by the GPU renderer when the project selected no pipeline of its own (see [The GPU renderer](renderer.md#what-is-the-default-pbr-chain)).
+- **The sky material**, `pill.pbr.material.sky`, which draws the panorama a `SkyComponent` names. `pill_rendering_shaders` ships it beside the equirect and cubemap sky shaders, so a scene can put a sky up without authoring a material first.
+- **The post-processing materials and their profile**: `pill.pbr.material.bloom.prefilter`, `.bloom.composite`, `.tonemap` and `.lens`, plus `pill.pbr.post_profile.default`, which lists all four. `post_processing::install` imports them and builds each pass from its material's values, so a scene that adds only the profile draws the look the shipped files describe.
 
 The guids of the built-ins are literals, not derived from a file path. A guid is an asset's identity, and one derived from a path would follow whatever file took that path later. Changing one breaks every material file that names it.
 
@@ -103,13 +112,13 @@ Every shader is written once, in HLSL, and reaches each renderer in a different 
 
 Three, owned by different crates and cooked at different times.
 
-| Tree                                     | Where                                                        | Cooked when                                                  | Read as                                               |
-| ---------------------------------------- | ------------------------------------------------------------ | ------------------------------------------------------------ | ----------------------------------------------------- |
-| the shared tree                          | `pill_rendering_shaders`'s `res/shaders/`                    | its build script runs with the `wgsl` feature, and again when the host's watcher sees an edit | built-in `Shader` assets, by the path they live at |
-| the GPU renderer's ray tracing stages    | `pill_renderer`'s `res/shaders/raytracing/`                  | the GPU renderer is built                                    | SPIR-V embedded in the GPU renderer                   |
-| the project's own                        | the project's `res`                                          | the development host starts, and again when its watcher sees an edit; a shipping build cooks it before packing `res` | `Shader` assets the project imports |
+| Tree                                  | Where                                       | Cooked when                                                                                                          | Read as                                            |
+| ------------------------------------- | ------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------- |
+| the shared tree                       | `pill_rendering_shaders`'s `res/shaders/`   | its build script runs with the `wgsl` feature, and again when the host's watcher sees an edit                        | built-in `Shader` assets, by the path they live at |
+| the GPU renderer's ray tracing stages | `pill_renderer`'s `res/shaders/raytracing/` | the GPU renderer is built                                                                                            | SPIR-V embedded in the GPU renderer                |
+| the project's own                     | the project's `res`                         | the development host starts, and again when its watcher sees an edit; a shipping build cooks it before packing `res` | `Shader` assets the project imports                |
 
-The shared tree holds the shared headers (`common.hlsl`, `lit_common.hlsl`, `pbr_surface.hlsl`), the default vertex stage, the simple and PBR lit stages, the post-processing and skybox stages, and the unlit, lambert and toon built-ins. Its crate declares the tree as a **read-only resource root** of the asset store, and lists every file it promises to ship, so a missing file stops the engine by name instead of surfacing later as a shader that will not import.
+The shared tree holds the shared headers (`common.hlsl`, `lit_common.hlsl`, `pbr_surface.hlsl`), the default vertex stage, the simple and PBR lit stages, the post-processing and sky stages, and the unlit, lambert and toon built-ins. Its crate declares the tree as a **read-only resource root** of the asset store, and lists every file it promises to ship, so a missing file stops the engine by name instead of surfacing later as a shader that will not import.
 
 ### What does a shader's `.hlsl.meta` say?
 

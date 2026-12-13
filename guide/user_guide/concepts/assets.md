@@ -9,7 +9,7 @@ An asset is data that many entities can use at once, such as a mesh, a texture, 
 | Kind of asset            | Where it comes from                                   | Example                         | Load it with                                   |
 | ------------------------ | ----------------------------------------------------- | ------------------------------- | ---------------------------------------------- |
 | **imported**             | a source file in `res`, plus a `.meta` file beside it | a `.gltf` mesh, a `.png` texture | `world.load_asset::<Mesh>("meshes/rock.gltf")` |
-| **standalone**           | its own file in `res`, written by Pill                | a `.material`, a `.scene`       | `assets.import_standalone::<Material>(path)`   |
+| **standalone**           | its own file in `res`, written by Pill                | a `.material`, a `.scene`, a `.post_profile` | `assets.import_standalone::<Material>(path)`   |
 | **created in code**      | your code builds it                                   | a procedurally generated mesh   | `assets.add(mesh)`                             |
 
 ## What is an asset, and how is it different from a component?
@@ -89,7 +89,7 @@ So an asset referenced from a saved scene must be **file-based** with a `.meta` 
 
 ## Does an asset need to be shared?
 
-When more than one module uses the asset type, yes, for the same reason as components and resources: every module then reaches the same set of assets. The renderer's asset types (`Mesh`, `Texture`, `Shader`, `Material`, `RenderPass`, `RenderingPipeline`) are all shared, so a project and the renderer see the same meshes and materials.
+When more than one module uses the asset type, yes, for the same reason as components and resources: every module then reaches the same set of assets. The renderer's asset types (`Mesh`, `Texture`, `Shader`, `Material`, `RenderPass`, `RenderingPipeline`, `PostProcessProfile`) are all shared, so a project and the renderer see the same meshes and materials.
 
 Your own asset type only needs a shared name if another module also uses it.
 

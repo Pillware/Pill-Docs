@@ -284,6 +284,8 @@ The registry also stores per-type **field decorators** for a document's fields (
 
 Those function pointers point into the registering DLL, which a reload may unload. Each registration therefore holds only a weak reference to a **marker resource** that the registering generation inserts and claims. When the host retires that generation's claims, the marker is dropped while the DLL is still loaded, the weak reference dies, and the registry stops calling into it. If several modules register the same type (the project and the renderer's data module both do), the newest live registration is used.
 
+Besides decorators, the registry records each type's **reference fields**: which fields of a document hold a handle to another asset, and the type that handle points at (`ImportRegistry::declare_references`). A `.*` key covers a whole family, so `textures.*` is every texture slot a material's shader declares, and `passes.*` is every entry of a chain's pass list. The rendering data crate declares the three its documents need - a material's `shader` and `textures.*`, a pipeline's `passes.*`, a profile's `materials.*` - and the editor draws an asset picker for each from that list alone, without knowing a renderer type.
+
 ## How are asset references saved in scenes?
 
 As a guid plus a path hint, never as a handle.
@@ -307,7 +309,7 @@ All paths are in `modules/engine/pill_engine_core/src/` unless noted.
 
 | What                                                                 | Where                                                                       |
 | -------------------------------------------------------------------- | --------------------------------------------------------------------------- |
-| `Asset`, `Handle`, `AssetGuid`, `AssetManager`, `register`, `rehome` | `asset.rs`                                                                  |
+| `Asset`, `Handle`, `AssetGuid`, `AssetManager`, `register`, `rehome` | `assets/storage.rs`                                                         |
 | `World::load_asset`, `Engine::load_scene_file`                       | `assets/loading.rs`                                                          |
 | `.meta` files, `ImportedAsset`, `AssetManager::import`               | `assets/metadata.rs`                                                         |
 | Standalone documents, `import_standalone`                            | `assets/standalone.rs`                                                       |

@@ -293,7 +293,7 @@ target is for filtering. The tag is only for the eye.
   | `[analytics]`   | timing reports for reloads and patches               |
   | `[project]`     | a game project's own lines (see section 10)          |
   | `[hot]`         | the line that reports a function patch going live    |
-    | `[second view]` | the standalone test frontend's second-window probe   |
+  | `[second view]` | the standalone test frontend's second-window probe   |
 
   An extension example's own lines use its folder name as the tag
   (`[stacked_boxes] ready`), because the example suite waits for
@@ -504,12 +504,12 @@ System specs
 ## 9. Lines that tests look for
 
 Some lines are read by other code. The test suites in `devops/` wait for them,
-the editor's test channel reads them, and `AGENTS.md` quotes some of them.
+the editor's test channel reads them.
 Examples: `the hot reload switches`, `[project] init ran`, `[ui] producer=`,
 `[editor] toolbox rect`, `[analytics] reload `, and every `[test] ...` line.
 
-- **Before you change a line's text, search for it** in `devops/` and in
-  `AGENTS.md`. The editor's test texts are in `devops/core/editor_log_tokens.py`.
+- **Before you change a line's text, search for it** in `devops/`.
+  The editor's test texts are in `devops/core/editor_log_tokens.py`.
 - **Change everything in one commit:** the Rust text, the Python test text,
   and any document that quotes it.
 - **Run `python devops/tests/test_log_contract.py`.** It checks that every text

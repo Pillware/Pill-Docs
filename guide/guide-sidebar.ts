@@ -136,8 +136,10 @@ export const guideSidebarItems: DefaultTheme.SidebarItem[] = [
           { "text": "Rendering overview", "link": "/guide/engine_guide/rendering/rendering_overview" },
           { "text": "Why rendering is split into crates and renderers", "link": "/guide/engine_guide/rendering/renderers_split" },
           { "text": "How each update is drawn", "link": "/guide/engine_guide/rendering/frame_drawing" },
+          { "text": "Render passes and chains", "link": "/guide/engine_guide/rendering/render_passes" },
           { "text": "The GPU renderer", "link": "/guide/engine_guide/rendering/renderer" },
           { "text": "The software renderer", "link": "/guide/engine_guide/rendering/software_renderer" },
+          { "text": "Optional rendering providers", "link": "/guide/engine_guide/rendering/rendering_providers" },
           { "text": "Rendering resources", "link": "/guide/engine_guide/rendering/rendering_resources" },
           { "text": "Surfaces and overlays", "link": "/guide/engine_guide/rendering/surfaces_and_overlays" },
           { "text": "User interface", "link": "/guide/engine_guide/rendering/user_interface" }

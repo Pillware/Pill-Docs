@@ -36,7 +36,7 @@ pages:
       - modules/assets/pill_assets/src/asset_move.rs
       - modules/editor/pill_editor_core/src/editor_state/apply/asset.rs
       - modules/engine/pill_engine_core/src
-      - modules/extensions/pill_master_renderer/modules/runtime/data/src/assets
+      - modules/extensions/rendering/pill_rendering_core/modules/runtime/data/src/assets
       - modules/hosting/pill_development_host/src/watchers/asset.rs
     verified_at: null
   engine_guide/concepts/commands.md:
@@ -44,15 +44,15 @@ pages:
       - modules/csharp/pill_csharp_bridge/src/backend.rs
       - modules/csharp/pill_csharp_bridge/src/commands.rs
       - modules/editor/pill_editor_core/src/editor_state/apply/world.rs
-      - modules/engine/pill_engine_core/src/commands.rs
+      - modules/engine/pill_engine_core/src/ecs/commands.rs
       - modules/engine/pill_engine_core/src/engine.rs
       - modules/engine/pill_engine_core/src/error.rs
-      - modules/engine/pill_engine_core/src/scene.rs
-      - modules/engine/pill_engine_core/src/scheduler.rs
-      - modules/engine/pill_engine_core/src/scripting.rs
-      - modules/engine/pill_engine_core/src/system.rs
-      - modules/engine/pill_engine_core/src/world/components.rs
-      - modules/engine/pill_engine_core/src/world/mod.rs
+      - modules/engine/pill_engine_core/src/scene
+      - modules/engine/pill_engine_core/src/systems/scheduler.rs
+      - modules/engine/pill_engine_core/src/ecs/world/scripting.rs
+      - modules/engine/pill_engine_core/src/systems/system.rs
+      - modules/engine/pill_engine_core/src/ecs/world/components.rs
+      - modules/engine/pill_engine_core/src/ecs/world/mod.rs
     verified_at: null
   engine_guide/concepts/components.md:
     covers:
@@ -108,14 +108,9 @@ pages:
     verified_at: null
   engine_guide/devops/ci-pipeline.md:
     covers:
-      - devops/tests/Dockerfile
-      - examples/city
+      - devops/tests
+      - examples
       - examples/cube
-      - examples/floating_pills
-      - examples/italian_brainrot
-      - examples/net_minimal/client
-      - examples/net_minimal/server
-      - examples/pill_tunel
     verified_at: null
   engine_guide/devops/documentation.md:
     covers: []
@@ -149,7 +144,7 @@ pages:
       - modules/editor/pill_editor_core/src/scene_workflow.rs
       - modules/editor/pill_editor_shell
       - modules/editor/pill_editor_shell/src/shell
-      - modules/engine/pill_engine_core/src/world/reflection.rs
+      - modules/engine/pill_engine_core/src/ecs/world/reflection.rs
     verified_at: null
   engine_guide/editor/editor_ui.md:
     covers:
@@ -226,7 +221,7 @@ pages:
       - modules/Cargo.toml
       - modules/editor
       - modules/extensions
-      - modules/extensions/pill_master_renderer/modules/runtime/data/generated
+      - modules/extensions/rendering/pill_rendering_core/modules/runtime/data/generated
       - modules/extensions/pill_physics
       - modules/extensions/pill_spline
       - modules/hosting/pill_development_host/src/config.rs
@@ -252,7 +247,7 @@ pages:
     covers:
       - devops/tests/test_hot_patch_coverage.py
       - devops/tests/test_patch_bookkeeping.py
-      - modules/engine/pill_engine_core/src/hot_patch.rs
+      - modules/engine/pill_engine_core/src/hot_reload/hot_patch.rs
       - modules/engine/pill_engine_macros/src/lib.rs
       - modules/hosting/pill_development_host/src
       - modules/hosting/pill_development_host/src/hot_patch
@@ -334,7 +329,7 @@ pages:
       - modules/editor/pill_editor/src
       - modules/editor/pill_editor_core/src
       - modules/engine/pill_engine_core/src/config.rs
-      - modules/extensions/pill_master_renderer/modules/runtime/gpu/src/surface.rs
+      - modules/extensions/rendering/pill_renderer/modules/runtime/src/surface.rs
       - modules/frontends/pill_standalone/src/windowed_standalone.rs
       - modules/hosting/pill_development_host/src/config.rs
       - modules/hosting/pill_development_host/src/watchers/shared.rs
@@ -343,11 +338,11 @@ pages:
     covers:
       - modules/editor/pill_editor/src/runner/scripted_channel.rs
       - modules/engine/pill_engine/src/component_registry.rs
-      - modules/engine/pill_engine_core/src/services/debug_draw.rs
-      - modules/engine/pill_engine_core/src/services/gizmos.rs
+      - modules/rendering/pill_renderer_api/src/debug_draw.rs
+      - modules/rendering/pill_renderer_api/src/gizmos.rs
       - modules/engine/pill_engine_macros/src/lib.rs
-      - modules/extensions/pill_master_renderer/modules/runtime/gpu/src/frame.rs
-      - modules/extensions/pill_master_renderer/modules/runtime/gpu/src/overlay/mod.rs
+      - modules/extensions/rendering/pill_renderer/modules/runtime/src/frame.rs
+      - modules/extensions/rendering/pill_renderer/modules/runtime/src/overlay/mod.rs
       - modules/hosting/pill_development_host/src/runtime.rs
       - modules/hosting/pill_player/src/runtime.rs
     verified_at: null
@@ -359,13 +354,13 @@ pages:
       - modules/editor/pill_editor/src/runner/frame.rs
       - modules/editor/pill_editor_core/src/boundary.rs
       - modules/engine/pill_core/src/metrics.rs
-      - modules/engine/pill_core/src/profiling.rs
+      - modules/engine/pill_engine_core/src/services/profiling.rs
       - modules/engine/pill_core/src/telemetry.rs
       - modules/engine/pill_engine_core/src/config.rs
       - modules/engine/pill_engine_core/src/engine.rs
       - modules/engine/pill_engine_core/src/frame_breakdown.rs
       - modules/engine/pill_engine_core/src/lib.rs
-      - modules/extensions/pill_master_renderer/modules/runtime/gpu/src/profiler.rs
+      - modules/extensions/rendering/pill_renderer/modules/runtime/src/profiler.rs
       - modules/hosting/pill_player/src/runtime.rs
       - modules/hosting/pill_player/src/telemetry.rs
     verified_at: null
@@ -439,6 +434,13 @@ pages:
       - examples/cube/cube_rust
       - modules/rendering/pill_renderer_api/src/api.rs
     verified_at: null
+  engine_guide/rendering/rendering_providers.md:
+    covers:
+      - modules/extensions/rendering/pill_renderer/modules/runtime/src/providers.rs
+      - modules/extensions/rendering/pill_renderer/modules/runtime/src/ray_tracing
+      - modules/extensions/rendering/pill_rendering_core/modules/runtime/core/src/roles.rs
+      - modules/rendering/pill_renderer_api/src/providers.rs
+    verified_at: null
   engine_guide/rendering/rendering_resources.md:
     covers:
       - modules/assets/pill_assets/src/shader_tree.rs
@@ -454,6 +456,16 @@ pages:
       - modules/hosting/pill_development_host/src/watchers/shader.rs
       - modules/rendering/pill_renderer_api/src/components/camera.rs
       - modules/rendering/pill_renderer_api/src/lights.rs
+    verified_at: null
+  engine_guide/rendering/render_passes.md:
+    covers:
+      - modules/extensions/rendering/pill_renderer/modules/runtime/src/chain.rs
+      - modules/extensions/rendering/pill_rendering_core/modules/runtime/core/src/frame.rs
+      - modules/extensions/rendering/pill_rendering_core/modules/runtime/data/src/assets/render_pass.rs
+      - modules/extensions/rendering/pill_rendering_core/modules/runtime/data/src/assets/rendering_pipeline.rs
+      - modules/extensions/rendering/pill_rendering_core/modules/runtime/data/src/rendering_manager.rs
+      - modules/extensions/rendering/pill_rendering_core/modules/runtime/shaders/src/pipelines/chain_migration.rs
+      - modules/rendering/pill_renderer_api/src/frame.rs
     verified_at: null
   engine_guide/rendering/software_renderer.md:
     covers:
@@ -611,9 +623,9 @@ pages:
       - modules
       - modules/Cargo.lock
       - modules/editor/pill_editor/Cargo.toml
-      - modules/engine/pill_core/src/profiling.rs
+      - modules/engine/pill_engine_core/src/services/profiling.rs
       - modules/engine/pill_engine_core/src/frame_breakdown.rs
-      - modules/extensions/pill_master_renderer/modules/runtime/gpu/src/profiler.rs
+      - modules/extensions/rendering/pill_renderer/modules/runtime/src/profiler.rs
       - modules/frontends/pill_standalone/Cargo.toml
     verified_at: null
   user_guide/advanced/project_settings.md:
