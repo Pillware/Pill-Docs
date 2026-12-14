@@ -289,5 +289,5 @@ The editor's scripted channel answers `dump gizmos` with one summary line and on
 
 - [Extending the editor inside the engine](../editor/extending_editor.md): tools, their elements and handles, and how editor modules reload.
 - [How the editor works](../editor/editor_implementation.md): the editor frame, picking and the transform gizmo.
-- [Rendering](../levels/rendering.md): surfaces, views and the overlay pass.
+- [Surfaces and overlays](../rendering/surfaces_and_overlays.md): surfaces, editor views and the overlay pass.
 - [Hot reloading](../levels/hosting/hot_reloading.md): what a reload keeps, and when a retired image is unloaded.

@@ -36,7 +36,7 @@ Features are extensions so a project pays only for what it uses.
 
 A project that needs no physics does not load `pill_physics`, does not compile rapier, and has no physics components in its world. The engine core stays small: it holds the ECS, the asset store and the hot reload machinery, and nothing feature-specific.
 
-Splitting features into modules also keeps hot reload fast. When you edit the audio extension, only the audio DLL is rebuilt. The engine core, the project and the other extensions are not touched.
+Splitting features into modules also keeps hot reload fast. When you edit the audio extension, only the audio DLL is rebuilt. The engine core, the project and the other extensions are not touched. An extension is a module, so it also reloads while the project keeps running: the host builds the new DLL and swaps it in, and a project that depends on that extension queues its own reload afterwards ([Hot reloading](hosting/hot_reloading.md)).
 
 > **Example:** `stacked_boxes`, the physics example project, enables only `pill_physics` and sets
 > `host.renderer: none`. It runs headless with a rigid-body simulation and nothing else: no renderer, no audio,

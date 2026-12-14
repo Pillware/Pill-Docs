@@ -9,7 +9,7 @@ A module is one separately compiled piece of Pill or of the project. In developm
 | Question                              | Answer                                                                                                  |
 | ------------------------------------- | ------------------------------------------------------------------------------------------------------- |
 | What is a module in code?             | A Rust crate (a plain library) or a C# project.                                                         |
-| Which modules does a run load?        | The project, the extensions enabled under `modules:` in `project_settings.yaml`, and the renderer's data crate. |
+| Which modules does a run load?        | The project, the extensions enabled under `modules:` in `project_settings.yaml`, and the data crate each enabled module declares in its own manifest. |
 | What gets loaded in development mode? | One DLL per module, built from a small wrapper crate the host generates.                                |
 | What do all modules share?            | The engine core (`pill_core`, `pill_engine_core`): one copy in the process, so one world, one asset store, one logger. |
 | What does each module keep for itself?| Its own code and its own registries: the lists of what it declared.                                     |
@@ -119,11 +119,113 @@ modules:
 
 An entry is off unless it says `enabled: true`.
 
-A few modules are added automatically:
+A renderer does not need its data crate listed. `pill_renderer` and
+`pill_software_renderer` each name the crate they draw with in their own
+manifest, and the host adds it for them:
 
-- **The renderer's data crate** (`pill_rendering`) loads first in every run, including headless ones. It holds the renderer's components, asset types and shaders, so a headless project can still use them.
-- **The renderer's GPU module** (`pill_renderer`) loads only in a windowed run. It is the only module that talks to the GPU.
-- **Editor crates** (`<extension>_editor`) load only in the editor, after their extension.
+```yaml
+modules:
+  pill_renderer:
+    enabled: true        # pill_rendering comes with it
+```
+
+Listing `pill_rendering` anyway still works and changes nothing: it is already
+in the list, and a name is never added twice.
+
+Three rules decide what else loads:
+
+- **The data crate a renderer declares** — added whenever that renderer is
+  enabled. It holds the components, asset types and shaders the renderer works
+  with, so it loads even in a headless run, where the GPU module does not.
+- **The renderer's GPU module** (`pill_renderer`) loads only in a windowed run.
+  It is the only module that talks to the GPU.
+- **Editor crates** (`<extension>_editor`) load only in the editor, after their
+  extension.
+
+A project file with one entry therefore produces three different lists on the
+way to being loaded:
+
+| Step                                    | The list                                     |
+| --------------------------------------- | -------------------------------------------- |
+| What the file says                      | `pill_renderer`                              |
+| After the declared data crates are added | `pill_renderer`, `pill_rendering`            |
+| The load order                          | `pill_rendering`, `pill_renderer`            |
+
+The data crate is moved to the front because its component types have to exist
+before anything queries them.
+
+## How does a renderer bring its data crate?
+
+The pairing is written down once, in the renderer's own manifest:
+
+```toml
+# modules/extensions/rendering/pill_renderer/modules/runtime/Cargo.toml
+[package.metadata.pill]
+renderer_data = "pill_rendering"
+```
+
+Everything else is derived from that line. When the host reads a project it takes
+these steps:
+
+1. **Read the names.** The `modules:` table becomes two lists of plain strings:
+   the modules turned on and the modules turned off. At this point the host knows
+   nothing about renderers.
+2. **Add the crates they declare.** For each enabled name, the host finds the
+   crate whose package name matches, opens that crate's `Cargo.toml`, and - if it
+   carries `renderer_data` - appends that crate to the list, once.
+3. **Pick the renderer.** The renderer is the enabled module whose manifest
+   declares a data crate. One is allowed; two is an error naming both; none means
+   the run draws with no renderer at all.
+4. **Put the data crate first.** The list is reordered so the renderer's data
+   crate loads before the rest, and the copy that came from the project's own
+   list is dropped.
+5. **Build and load.** Each name becomes a wrapper crate the host generates and a
+   DLL it loads; the world receives that module's components, systems and
+   resources as it loads, following [the loading sequence
+   below](#what-happens-when-a-module-loads).
+
+Four situations are decided rather than guessed:
+
+| What the project did                                   | What the host does                                                        |
+| ------------------------------------------------------ | ------------------------------------------------------------------------- |
+| listed only the renderer                               | adds the data crate it declares                                            |
+| listed the data crate too                              | leaves the list as written; the crate appears once                         |
+| turned the data crate off (`enabled: false`)           | refuses, naming the renderer that needs it: the renderer brings the crate  |
+| set `host.renderer: none`                              | adds nothing, because a run with no renderer has no use for a data crate   |
+
+`host.renderer: none` does not remove a crate the project listed itself. A
+headless project that wants the components without a drawing renderer keeps
+listing `pill_rendering` by hand.
+
+The same rule runs in two more places, so a build and a run agree about what is
+enabled:
+
+- **The shipping bundle generator** reads the same manifest label and produces
+  the same module list for the bundle it writes.
+- **A C# project's build** is given the finished list by the host
+  (`-p:PillModules=...`), because the C# side needs to compile one generated
+  mirror per enabled module. A `dotnet build` started by hand, without the host,
+  does not derive it yet, so a C# project that builds that way still lists the
+  data crate itself.
+
+## What can a crate declare about itself?
+
+`package.metadata` is the part of `Cargo.toml` that Cargo ignores on purpose; it
+is there for other tools. Pill keeps its own keys under
+`[package.metadata.pill]`, so each module describes itself in the file it already
+ships with:
+
+| Key                                  | What it declares                                                                     |
+| ------------------------------------ | ------------------------------------------------------------------------------------ |
+| `renderer_data = "<crate>"`          | the crate this renderer draws with, which is why the project need not list it         |
+| `shader_crate = "<crate>"`           | the crate that actually holds this renderer's shader sources, so the host watches that folder for edits |
+| `editor_frontend = "egui"`           | which editor frontend this crate's editor half is built for                           |
+| `[package.metadata.pill.settings.build]` | the build options the module offers, the ones a project switches on under `modules.<module>.build:` |
+
+The table has no schema, so a typo is silent: `renderer_datas = "..."` is simply
+not there as far as the host is concerned. When you meet an error like "renderer
+`pill_renderer` does not name its data crate", check the spelling and the quoting
+in that block first.
 
 ## What happens when a module loads?
 
@@ -211,6 +313,10 @@ The project and every extension it lists are linked into one executable through 
 | Copying DLLs to their own path, checking exports and ABI   | `modules/hosting/pill_development_host/src/native_library.rs`      |
 | The entry points and the registries each module carries    | `modules/engine/pill_engine/` (`__pill_module_entry_points!`, `component_registry`) |
 | The list of extensions a project loads                     | `modules:` in the project's `project_settings.yaml`                |
+| Turning that list into the modules a run loads, data crates included | `HostConfig::effective_enabled_modules` in `modules/hosting/pill_development_host/src/config.rs` |
+| Reading a crate's own `[package.metadata.pill]` keys       | `declared_pill_tag` in `modules/hosting/pill_development_host/src/generated_members.rs` |
+| Picking the renderer and ordering its data crate first     | `HostConfig::resolve_renderer` and `module_names_with_renderer_data`, same `config.rs` |
+| The same rule on the build side                            | `devops/tools/generate_shipping_bundle.py` (`load_module_list`) and `modules/csharp/Pill.CSharp.props` |
 | A small, complete extension to read                        | `modules/extensions/pill_spline/`, `modules/extensions/pill_physics/` |
 | The full reload procedure                                  | [hot_reloading.md](hosting/hot_reloading.md)             |
 | How the engine core is linked                              | [modules_linking_in_pill.md](hosting/modules_linking_in_pill.md) |

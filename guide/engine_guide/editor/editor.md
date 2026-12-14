@@ -6,7 +6,21 @@ The editor is a development-mode frontend, `pill_editor`. It runs the developmen
 
 ## How do I run the editor?
 
-Build `pill_editor` on its own, then start it with `PROJECT_PATH` set. Run the commands from `modules/`.
+One command builds it and starts it, from the repository root:
+
+```powershell
+python devops/tools/pill.py run examples/local/project_rs --editor
+```
+```cmd
+python devops/tools/pill.py run examples/local/project_rs --editor
+```
+```bash
+python devops/tools/pill.py run examples/local/project_rs --editor
+```
+
+`pill.py` resolves the project, runs `cargo run --package pill_editor` from `modules/`, and hands the editor the project through `PROJECT_PATH`. The editor is therefore built immediately before it starts, which is what [Why must the editor be built right before it runs?](#why-must-the-editor-be-built-right-before-it-runs) requires. `--print-command` prints that line, and the environment it adds, without running it.
+
+To build the editor without starting it - before its suite, or to start it under a debugger yourself - build it on its own and start it with `PROJECT_PATH` set, from `modules/`:
 
 ```powershell
 cd modules
@@ -47,12 +61,23 @@ The editor reads a few development-only environment variables at startup:
 | -------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
 | `PILL_EDITOR_TEST_COMMANDS=<file>`                             | the scripted test channel: the editor reads lines appended to the file and runs them as editor commands |
 | `PILL_EDITOR_TEST_SECONDS=<s>`                                 | quits cleanly after that many seconds                                                                   |
-| `PILL_EDITOR_CONTINUOUS_REDRAW=1`                              | draws every frame, instead of only when something changed                                               |
-| `PILL_EDITOR_NO_OVERLAY=1`                                     | forces the mode without the composition overlay                                                         |
-| `PILL_EDITOR_DETACHED_SCENE=1`                                 | forces scene views into separate windows instead of child windows                                       |
 | `LOCALAPPDATA=<dir>` (Windows), `XDG_STATE_HOME=<dir>` (Linux) | moves the editor's saved state (layout, preferences, keybindings, recovery) into another folder         |
 
 The hot reload switches of the development host (`PILL__HOST__HOT_RELOADING`, `PILL__HOST__FUNCTION_HOT_PATCHING`, `PILL__HOST__ASSETS_HOT_RELOADING`) apply to the editor too.
+
+## What preferences does the editor keep?
+
+The editor keeps `preferences.yaml` in its state folder. Most rows apply as you change them. Three decide how a
+window is built or how the frame loop runs, so the editor reads them once, before its first window: a change takes
+effect at the next start.
+
+| Preference                 | Default | What it does                                                                      |
+| -------------------------- | ------- | --------------------------------------------------------------------------------- |
+| `editor.continuous_redraw` | `false` | draws every frame, instead of only when something changed                         |
+| `editor.ui_overlay`        | `true`  | `false` draws the UI on the window's own surface, without the composition overlay |
+| `editor.detached_views`    | `false` | opens every scene and game view in a top-level window instead of a child window   |
+
+The Preferences tab labels these three rows with `(restart)`.
 
 > **Example:** an automated run sandboxes the saved state, drives the editor from a file, and stops on its own:
 >
@@ -93,29 +118,31 @@ python devops/ci_cd/verify.py --only editor
 
 ## How do I run the editor in the browser?
 
-Build the browser editor with `build_web.py --editor` and serve the output folder.
+Build the web editor with `pill.py run --web --editor`, which writes the page into the project's `build/web`, and serve that folder.
 
 ```powershell
-python devops/tools/build_web.py --dev --editor examples/local/project_rs
+python devops/tools/pill.py run examples/local/project_rs --web --editor
 python -m http.server 8000 -d examples/local/project_rs/build/web
 ```
 ```cmd
-python devops/tools/build_web.py --dev --editor examples/local/project_rs
+python devops/tools/pill.py run examples/local/project_rs --web --editor
 python -m http.server 8000 -d examples/local/project_rs/build/web
 ```
 ```bash
-python devops/tools/build_web.py --dev --editor examples/local/project_rs
+python devops/tools/pill.py run examples/local/project_rs --web --editor
 python -m http.server 8000 -d examples/local/project_rs/build/web
 ```
 
-The browser frontend is `pill_web_editor`. It compiles the egui shell into the wasm module and draws it on a transparent canvas over the scene's canvas. The page's `window.pillEditor.command("<line>")` is its scripted channel, with the same command grammar as the native `PILL_EDITOR_TEST_COMMANDS` file.
+`pill.py build --build-target web` refuses `--editor`: the editor is a development posture, not a shipped artifact.
+
+The web frontend is `pill_web_editor`. It compiles the egui shell into the wasm module and draws it on a transparent canvas over the scene's canvas. The page's `window.pillEditor.command("<line>")` is its scripted channel, with the same command grammar as the native `PILL_EDITOR_TEST_COMMANDS` file.
 
 ## Where is this in the code?
 
 - `modules/editor/pill_editor/` - the native editor executable.
 - `modules/editor/pill_editor_core/` - the editor's shared core, used by every editor frontend and the shell module.
 - `modules/editor/pill_editor_shell/` - the egui shell module.
-- `modules/editor/pill_web_editor/` - the browser editor frontend.
+- `modules/editor/pill_web_editor/` - the web editor frontend.
 - `devops/tests/test_editor_egui.py` - the end-to-end suite.
 
 ---
@@ -123,7 +150,5 @@ The browser frontend is `pill_web_editor`. It compiles the egui shell into the w
 <p style="color: #f5c518; font-size: 2.5em; font-weight: bold; text-align: center;">🚧 UNDER CONSTRUCTION 🚧</p>
 
 The editor's design is still changing, so this guide does not document its architecture yet: the shell module and its reload contract, the shared editor core, the snapshot and command flow, the viewports and the scripted channel.
-
-Until it does, the most current description is in the repository's `AGENTS.md` (the `editor/pill_editor_core`, `editor/pill_editor_shell` and `editor/pill_editor` entries) and in the module headers of those crates.
 
 The editor is developed and tested on Windows. Its child-window viewports have not been tested on other systems.

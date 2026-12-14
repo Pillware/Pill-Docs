@@ -22,7 +22,7 @@ This page explains the editor in stages. Each stage builds on the one before it,
 | 10    | How does the editor survive a hot reload?                 | what each kind of reload keeps, rebuilds or drops                      |
 | 11    | What does the editor save between runs?                   | the state files and the scene document                                 |
 
-To build and run the editor, see [Editor inside the engine](editor.md). This page assumes you know [Rendering](../levels/rendering.md) and [User interface](../levels/user_interface.md), at least their first two stages.
+To build and run the editor, see [Editor inside the engine](editor.md). This page assumes you know the [Rendering overview](../rendering/rendering_overview.md) and the first two sections of [User interface](../rendering/user_interface.md).
 
 ---
 
@@ -147,7 +147,9 @@ On quit the same splash comes back in its closing posture: one section per modul
 
 No. It draws **only when something asks for it**: input, a changed snapshot, a resize, a running animation, egui asking to repaint, or the project moving something. An idle editor sleeps until the next periodic poll, so it does not keep a CPU core busy. The log says `[editor] frame idle` when it starts sleeping.
 
-`PILL_EDITOR_CONTINUOUS_REDRAW=1` turns this off and draws every frame, which is useful for measuring frame times.
+`editor.continuous_redraw: true` in `preferences.yaml` turns this off and draws every frame, which is useful for
+measuring frame times. The editor reads the startup preferences before its first window, so the change applies at
+the next start.
 
 ---
 
@@ -241,7 +243,7 @@ The editor does not have a renderer of its own for the scene. It uses **the proj
 
 ### How does one renderer draw three viewports?
 
-Each viewport is a **surface** of the same renderer (see [Rendering, Stage 8](../levels/rendering.md#stage-8-what-else-does-the-renderer-draw)):
+Each viewport is a **surface** of the same renderer (see [Surfaces and overlays](../rendering/surfaces_and_overlays.md#what-is-a-surface)):
 
 - **The Game view is the primary surface.** The executable creates the Game view's child window first and attaches the renderer to it, so the project's own camera draws there, chosen the normal way (highest `priority`).
 - **Each scene view is an extra surface**, attached with `attach_surface` on its own child window. Its camera is a `CameraBinding::View`: a camera given as plain data, not an entity. The editor's orbit cameras therefore never appear in your world, never show in the Entities tab, and are never saved into a scene.
@@ -294,7 +296,7 @@ Three rules decide where input goes. Each one exists so that the project and the
 
 ## Stage 8: How is the editor's UI drawn?
 
-[User interface, Stage 8](../levels/user_interface.md#stage-8-how-is-the-editors-ui-different) explains this in full. In short:
+[User interface](../rendering/user_interface.md#how-is-the-editor-s-ui-different) explains this in full. In short:
 
 1. The executable writes **`EguiShellInput`**: the window size, the scale factor, the events the focus rule routed to the shell, the cursor, pasted text.
 2. The shell's **`egui_shell`** post-update system runs one egui pass: the menu bar, the dock and every tab. It reads `EditorSnapshot`, writes `EditorSelection` and queues commands.
@@ -303,7 +305,7 @@ Three rules decide where input goes. Each one exists so that the project and the
 
 So the editor uses **two GPU devices**: the renderer module's, which draws the scene into the child windows, and the executable's, which draws the UI overlay. They never share a texture. The desktop compositor blends the two layers.
 
-The browser editor (`pill_web_editor`) keeps the same split with two canvases: the scene on one, the UI on a transparent canvas above it. It reuses the same snapshot, commands, history and scripted grammar from `pill_editor_core`, so both editors behave the same.
+The web editor (`pill_web_editor`) keeps the same split with two canvases: the scene on one, the UI on a transparent canvas above it. It reuses the same snapshot, commands, history and scripted grammar from `pill_editor_core`, so both editors behave the same.
 
 ---
 
@@ -350,7 +352,7 @@ The editor keeps its own state in a per-user folder: `%LOCALAPPDATA%` on Windows
 | ---------------------------- | ---------------------------------------------------------------------------------------------- |
 | `editor_egui_layout.yaml`    | The dock layout: which tabs are where, split sizes, open scene views. Versioned; an older schema falls back to the default layout. |
 | `editor_egui_recovery.yaml`  | The arrangement and selection, saved on a slow cadence and on change, so a killed editor restores them on the next start. |
-| `preferences.yaml`           | Editor-wide preferences (keymap, history limits, snapping steps, the user theme) and a per-project entry remembering the gizmo tool. Read live: an edit applies while the editor runs. |
+| `preferences.yaml`           | Editor-wide preferences (keymap, history limits, snapping steps, the user theme) and a per-project entry remembering the gizmo tool. Read live, except the three startup switches `editor.continuous_redraw`, `editor.ui_overlay` and `editor.detached_views`, which apply at the next start. |
 | `keybindings.yaml`           | Shortcut overrides. Also read live.                                                            |
 
 The **project's** data is saved where it always is: `.scene` files and assets under the project's `res/`, and the editor's project theme in `res/editor/` (never shipped).
@@ -359,7 +361,7 @@ The **project's** data is saved where it always is: `.scene` files and assets un
 
 ## How is the editor tested?
 
-Through the **scripted channel**. With `PILL_EDITOR_TEST_COMMANDS=<file>`, the executable reads lines appended to that file in phase 8 of each frame and runs them: `tab scene`, `click x y`, `key ctrl+z`, `edit set ...`, `dump selection`, and many more. Every line is parsed by `pill_editor_core::scripted`, the one grammar both the native and the browser editor share. A `dump ...` line writes the requested state to the log, and `devops/tests/test_editor_egui.py` asserts on those lines. See [Automated tests](../devops/automated_tests.md) for how to run it.
+Through the **scripted channel**. With `PILL_EDITOR_TEST_COMMANDS=<file>`, the executable reads lines appended to that file in phase 8 of each frame and runs them: `tab scene`, `click x y`, `key ctrl+z`, `edit set ...`, `dump selection`, and many more. Every line is parsed by `pill_editor_core::scripted`, the one grammar both the native and the web editor share. A `dump ...` line writes the requested state to the log, and `devops/tests/test_editor_egui.py` asserts on those lines. See [Automated tests](../devops/automated_tests.md) for how to run it.
 
 ---
 
@@ -405,6 +407,6 @@ The editor logs under `engine::editor`.
 ## Where to read next
 
 - [Editor inside the engine](editor.md): building, running, the switches, the end-to-end suite.
-- [User interface](../levels/user_interface.md): egui in Pill, and the shell's UI pass in detail.
-- [Rendering](../levels/rendering.md): surfaces, the overlay and picking from the renderer's side.
+- [User interface](../rendering/user_interface.md): egui in Pill, and the shell's UI pass in detail.
+- [Surfaces and overlays](../rendering/surfaces_and_overlays.md): surfaces, the overlay and picking from the renderer's side.
 - [Hot reloading](../levels/hosting/hot_reloading.md): what a module reload keeps, in general.

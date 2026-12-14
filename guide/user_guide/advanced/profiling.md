@@ -13,7 +13,7 @@ Profiling shows where each update spends its time: which systems are slow, how l
 | Does it slow down a normal build?       | No. Without the feature, every profiling call is compiled away                    |
 | Does it cost time when Tracy is closed? | Almost none. Nothing is recorded until Tracy connects                             |
 | Can I time my own code?                 | Yes, with `pill_engine::profile_scope!`                                           |
-| Can I see GPU time?                     | Yes, also set `PILL_GPU_PROFILE=1`                                                |
+| Can I see GPU time?                     | Yes, also set `engine.gpu_profiling: true`, or `PILL__ENGINE__GPU_PROFILING=1` for one run |
 | Does it work in the editor?             | Yes. Build `pill_editor` with `--features profiling`; see [the editor section](#how-do-i-profile-the-editor) |
 | Can I see timings without Tracy?        | Yes. Set `engine.frame_breakdown: true` in the project's settings and read the block the console prints every few seconds; see [Where do I see timings without Tracy?](#where-do-i-see-timings-without-tracy) |
 
@@ -101,7 +101,7 @@ Tracy shows each update as one **frame**: Tracy's name for one pass of the main 
 | `scripts`, `commands`                      | extra frame sets                                               | the script step and the deferred-command step of each update |
 | `entity_count`, `frame_time_us` and others | plots                                                          | numbers over time: entities, archetypes, frame time          |
 | `parallel_utilization_pct`                 | a plot                                                         | how much of the thread pool the systems kept busy        |
-| `GPU`                                      | a GPU timeline (with `PILL_GPU_PROFILE=1`)                     | how long each render pass took on the GPU                    |
+| `GPU`                                      | a GPU timeline (with `engine.gpu_profiling: true`)             | how long each render pass took on the GPU                    |
 
 Click a zone to see its details. Some zones carry extra text, such as the time a system last ran.
 
@@ -213,22 +213,24 @@ Without the `profiling` feature, all of these lines are compiled away, so you ca
 
 ## How do I see GPU time?
 
-Set `PILL_GPU_PROFILE=1` before starting a `profiling` build:
+Set `engine.gpu_profiling: true` in the project's settings, or `PILL__ENGINE__GPU_PROFILING=1` for one run, before starting a `profiling` build:
 
 ```powershell
-$env:PILL_GPU_PROFILE = "1"
+$env:PILL__ENGINE__GPU_PROFILING = "1"
 cargo run --package pill_standalone --features rendering,profiling
 ```
 ```cmd
-set PILL_GPU_PROFILE=1
+set PILL__ENGINE__GPU_PROFILING=1
 cargo run --package pill_standalone --features rendering,profiling
 ```
 ```bash
-export PILL_GPU_PROFILE="1"
+export PILL__ENGINE__GPU_PROFILING="1"
 cargo run --package pill_standalone --features rendering,profiling
 ```
 
 The renderer then measures each render pass on the GPU. When Tracy connects, it shows these measurements on a separate `GPU` timeline. The renderer also writes the pass times to the log every 120 updates, so you see them even without Tracy.
+
+A shipped program reads no environment variable at runtime, so set the setting or the variable before `pill.py build` to bake it into that build.
 
 GPU profiling is off by default because the measurements cost GPU time in every update. It needs a graphics device that supports timestamp queries; if yours does not, the log says so and Tracy shows no GPU timeline.
 

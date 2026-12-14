@@ -9,7 +9,7 @@ An asset is data that many entities can use at once, such as a mesh, a texture, 
 | Kind of asset            | Where it comes from                                   | Example                         | Load it with                                   |
 | ------------------------ | ----------------------------------------------------- | ------------------------------- | ---------------------------------------------- |
 | **imported**             | a source file in `res`, plus a `.meta` file beside it | a `.gltf` mesh, a `.png` texture | `world.load_asset::<Mesh>("meshes/rock.gltf")` |
-| **standalone**           | its own file in `res`, written by Pill                | a `.material`, a `.scene`       | `assets.import_standalone::<Material>(path)`   |
+| **standalone**           | its own file in `res`, written by Pill                | a `.material`, a `.scene`, a `.post_profile` | `assets.import_standalone::<Material>(path)`   |
 | **created in code**      | your code builds it                                   | a procedurally generated mesh   | `assets.add(mesh)`                             |
 
 ## What is an asset, and how is it different from a component?
@@ -45,7 +45,7 @@ let rock_mesh: Handle<Mesh> = world.load_asset::<Mesh>("meshes/rock.gltf")?;
 - The first time a file is loaded, Pill writes a `.meta` file beside it (`rock.gltf.meta`) with a unique **guid** and the file's import settings. Keep the `.meta` file with the asset, and commit it: the guid is how scenes find the asset again, even after the file is moved or renamed.
 - Standalone assets such as materials are files Pill reads and writes itself. Load them through the `AssetManager`: `assets.import_standalone::<Material>(Path::new("materials/stone.material"))?.handle`.
 - To choose the import settings a new `.meta` file starts with, import through the `AssetManager` instead: `assets.import(AssetImport::<Texture>::new("textures/grid.png", MetadataPolicy::CreateIfMissing).with_initial_settings(settings))?.handle`. `MetadataPolicy::ReadIfPresent` never writes a `.meta` file.
-- The path is resolved the same way in every build: through `res` in a checkout, through the embedded asset pack in a shipping build, and through the fetched pack in a browser build. Your code doesn't change.
+- The path is resolved the same way in every build: through `res` in a checkout, through the embedded asset pack in a shipping build, and through the fetched pack in a web build. Your code doesn't change.
 
 ## How do I create an asset in code?
 
@@ -89,7 +89,7 @@ So an asset referenced from a saved scene must be **file-based** with a `.meta` 
 
 ## Does an asset need to be shared?
 
-When more than one module uses the asset type, yes, for the same reason as components and resources: every module then reaches the same set of assets. The renderer's asset types (`Mesh`, `Texture`, `Shader`, `Material`, `RenderPass`, `RenderingPipeline`) are all shared, so a project and the renderer see the same meshes and materials.
+When more than one module uses the asset type, yes, for the same reason as components and resources: every module then reaches the same set of assets. The renderer's asset types (`Mesh`, `Texture`, `Shader`, `Material`, `RenderPass`, `RenderingPipeline`, `PostProcessProfile`) are all shared, so a project and the renderer see the same meshes and materials.
 
 Your own asset type only needs a shared name if another module also uses it.
 
@@ -111,7 +111,7 @@ pub struct Sound { /* ... */ }
 
 The development host watches your project's `res` folder. When you save an asset file, or its `.meta` file, the asset is imported again at the next frame boundary, and every handle to it sees the new data. Shader sources (`.hlsl`) are recompiled and applied live in the same way.
 
-Set `PILL__HOST__ASSETS_HOT_RELOADING=0` before starting the host to turn both watchers off. Shipping and browser builds never watch files.
+Set `PILL__HOST__ASSETS_HOT_RELOADING=0` before starting the host to turn both watchers off. Shipping and web builds never watch files.
 
 ## What happens to assets when the project hot-reloads?
 
