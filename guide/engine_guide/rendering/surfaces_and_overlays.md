@@ -10,12 +10,12 @@ This page explains that rule first, then the parts every project uses, then the 
 
 ## At a glance
 
-| Area                      | For every project                                   | For the editor only                                                                              |
-| ------------------------- | --------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
-| Surfaces and cameras      | several windows, each drawing through a camera entity | Scene views drawing through cameras kept outside the world: the **editor views**              |
-| Passes after the chain    | appended passes that run on every surface           | appended passes that run on editor views only                                                    |
-| Drawn over the scene      | debug lines and labels, and the project's UI        | selection outlines, the scene grid, gizmo shapes, scene icons, and debug items marked `editor_only` |
-| Questions to the renderer | none                                                | picking and asset previews, answered by **snapshots**                                            |
+| Area                      | For every project                                     | For the editor only                                                                                 |
+| ------------------------- | ----------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| Surfaces and cameras      | several windows, each drawing through a camera entity | Scene views drawing through cameras kept outside the world: the **editor views**                    |
+| Passes after the chain    | appended passes that run on every surface             | appended passes that run on editor views only                                                       |
+| Drawn over the scene      | debug lines and labels, and the project's UI          | selection outlines, the scene grid, gizmo shapes, scene icons, and debug items marked `editor_only` |
+| Questions to the renderer | none                                                  | picking and asset previews, answered by **snapshots**                                               |
 
 ```text
  for each surface that has a camera this update          drawn on
@@ -56,11 +56,11 @@ A **surface** is one window or canvas a renderer draws into, named by a `Surface
 
 All surfaces share what does not depend on their size. Each surface owns what does.
 
-| Shared by all surfaces                                         | Owned by each surface                                              |
-| -------------------------------------------------------------- | ------------------------------------------------------------------ |
-| the GPU device and queue                                       | its swapchain and present mode                                     |
-| the GPU copies of the assets, and the default shader and material | its depth buffer and offscreen targets                         |
-| the draw queue and the instance buffer, built once per update  | its own copy of the chain's GPU objects, its camera buffer, the overlay's targets |
+| Shared by all surfaces                                            | Owned by each surface                                                             |
+| ----------------------------------------------------------------- | --------------------------------------------------------------------------------- |
+| the GPU device and queue                                          | its swapchain and present mode                                                    |
+| the GPU copies of the assets, and the default shader and material | its depth buffer and offscreen targets                                            |
+| the draw queue and the instance buffer, built once per update     | its own copy of the chain's GPU objects, its camera buffer, the overlay's targets |
 
 So an update that draws three surfaces syncs the assets, sorts the queue and uploads the instances once. Each surface plans its own chain from the same render frame, because its size, and so its targets, can differ.
 
@@ -76,15 +76,19 @@ Each surface asks for a present mode through `SurfaceOptions.present`: `Vsync` (
 
 Through the `SurfaceCameras` resource, which holds one `CameraBinding` per surface. A binding is one of two kinds:
 
-| Binding                 | What it names                           | Draws when                                   | Used by                                                                 |
-| ----------------------- | --------------------------------------- | -------------------------------------------- | ----------------------------------------------------------------------- |
-| `CameraBinding::Entity` | a camera entity in the world            | that entity has an enabled `CameraComponent` | a project that drives a second window                                   |
+| Binding                 | What it names                           | Draws when                                   | Used by                                                                                         |
+| ----------------------- | --------------------------------------- | -------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| `CameraBinding::Entity` | a camera entity in the world            | that entity has an enabled `CameraComponent` | a project that drives a second window                                                           |
 | `CameraBinding::View`   | a camera and a transform, as plain data | always                                       | the editor's Scene views, which this makes [editor views](#what-makes-a-surface-an-editor-view) |
 
 The rules for each surface:
 
 - **The primary surface** uses its binding when it has one. Without a binding, it uses the enabled camera with the highest `priority` in the world (see [How each update is drawn](frame_drawing.md#how-is-each-surface-s-camera-chosen)).
-- **Every other surface** draws only through its own binding. A surface with no binding, or whose binding names a camera that is not enabled, draws nothing this update.
+- **Every other surface** draws only through its own binding.
+
+::: warning A second surface with no binding draws nothing
+Only the primary surface falls back to the world's cameras. Any other surface with no binding, or whose binding names a camera that is not enabled, is left out of the update.
+:::
 
 ### How does an owner add a pass without replacing the chain?
 
@@ -119,10 +123,10 @@ Through the `DebugDraw` resource, from any system. The renderer contract defines
 
 Each call takes a `DebugStyle`: its colour, its depth look, whether it is `editor_only`, how long it lasts, and for labels a scale, an alignment and an optional background. An item marked `editor_only` is drawn on editor views only, so a project can leave a helper line in its code that the Game view never shows.
 
-| `DebugDepth` | What happens where scene geometry is in front                           |
-| ------------ | ----------------------------------------------------------------------- |
-| `Hidden`     | the geometry hides it. The default, for marking a position in the world |
-| `OnTop`      | it is drawn over everything                                             |
+| `DebugDepth` | What happens where scene geometry is in front                                                                       |
+| ------------ | ------------------------------------------------------------------------------------------------------------------- |
+| `Hidden`     | the geometry hides it. The default, for marking a position in the world                                             |
+| `OnTop`      | it is drawn over everything                                                                                         |
 | `Dimmed`     | it is drawn over everything, but the hidden part takes a muted look, so it is still readable and still looks hidden |
 
 **How long does an item last?** One update, unless its `DebugLifetime` says otherwise. `DebugDraw::collect_frame` ages timed items by the update's duration and moves this update's items into the render frame. A world whose debug drawing is turned off draws nothing and keeps nothing.
@@ -155,7 +159,9 @@ Picking answers "what is drawn at this pixel of this surface?" without ever maki
 3. **The renderer draws ids.** It draws the listed instances into a small instance-id target, each pixel holding `0` for nothing or `1 + index` into the request's own instance list, and copies the result into a buffer it maps without waiting.
 4. **The answer arrives a few updates later**, once the GPU has finished. The player moves it into `SnapshotResults`, and the editor side maps the index back to the entity it sent and writes a `PickResult` into `PickResults`, where the editor matches it to its request by id.
 
-**Why is so much on the editor side?** So the renderer knows nothing about entities, gizmos or editor handles. It only draws "these instances through this camera into this target". The same drawing then serves picks and previews, and any renderer that can draw a snapshot can serve both.
+::: details Why is so much on the editor side?
+So the renderer knows nothing about entities, gizmos or editor handles. It only draws "these instances through this camera into this target". The same drawing then serves picks and previews, and any renderer that can draw a snapshot can serve both.
+:::
 
 **Gizmo handles are not picked through the renderer.** The transform gizmo publishes its handles' positions on screen, and the editor tests the pointer against them on the processor. A press on a handle is answered before a pick is ever asked.
 
@@ -175,20 +181,24 @@ The overlay draws into the same picture as the chain and reads the depth buffer 
 
 **Labels** are not drawn by the overlay itself. The overlay lays them out as a `pill_ui_frame` draw list in the shared 5 by 7 bitmap font, and the UI painter draws that list, because a label is a screen-space textured quad like any UI element.
 
-**Anti-aliasing without multisampling.** Lines, gizmo triangles and outlines are smoothed without multisampling. Each shape's corners are projected on the processor, the shape is widened in screen space by about a pixel, and its fragment shader fades that band back down to the shape's true edge. Multisampling would cost every surface of every frontend; this costs only the overlay's own shapes.
+Lines, gizmo triangles and outlines are smoothed without multisampling, which would cost every surface of every frontend.
+
+::: details How are the overlay's shapes smoothed?
+Each shape's corners are projected on the processor, the shape is widened in screen space by about a pixel, and its fragment shader fades that band back down to the shape's true edge. This costs only the overlay's own shapes.
+:::
 
 ## Which of this does the software renderer draw?
 
-What every project uses, except a second surface, and none of the editor's parts. The software renderer draws one surface, the display, so it has no editor views to draw them on.
+What every project uses, except a second surface and appended passes, and none of the editor's parts. The software renderer draws one surface, the display, so it has no editor views to draw them on.
 
-| Feature                                             | For           | GPU renderer | Software renderer                  |
-| --------------------------------------------------- | ------------- | ------------ | ---------------------------------- |
-| several surfaces                                    | every project | yes          | no: one display                    |
-| appended passes                                     | every project | yes          | yes, as passes of the chain        |
-| debug lines and labels                              | every project | yes          | yes, in the same three depth looks |
-| the project's UI                                    | every project | yes          | yes                                |
-| selection outlines, grid, gizmo shapes, scene icons | the editor    | yes          | no                                 |
-| picks and previews (snapshots)                      | the editor    | yes          | no                                 |
+| Feature                                             | For           | GPU renderer | Software renderer                               |
+| --------------------------------------------------- | ------------- | ------------ | ----------------------------------------------- |
+| several surfaces                                    | every project | yes          | no: one display                                 |
+| appended passes                                     | every project | yes          | no: its `rendering` system hands the frame none |
+| debug lines and labels                              | every project | yes          | yes, in the same three depth looks              |
+| the project's UI                                    | every project | yes          | yes                                             |
+| selection outlines, grid, gizmo shapes, scene icons | the editor    | yes          | no                                              |
+| picks and previews (snapshots)                      | the editor    | yes          | no                                              |
 
 The software renderer draws the UI first and the debug lines and labels over it.
 

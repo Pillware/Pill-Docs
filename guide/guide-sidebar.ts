@@ -142,7 +142,8 @@ export const guideSidebarItems: DefaultTheme.SidebarItem[] = [
           { "text": "Optional rendering providers", "link": "/guide/engine_guide/rendering/rendering_providers" },
           { "text": "Rendering resources", "link": "/guide/engine_guide/rendering/rendering_resources" },
           { "text": "Surfaces and overlays", "link": "/guide/engine_guide/rendering/surfaces_and_overlays" },
-          { "text": "User interface", "link": "/guide/engine_guide/rendering/user_interface" }
+          { "text": "User interface", "link": "/guide/engine_guide/rendering/user_interface" },
+          { "text": "Troubleshooting rendering", "link": "/guide/engine_guide/rendering/rendering_troubleshooting" }
         ]
       },
       {

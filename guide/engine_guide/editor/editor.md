@@ -6,7 +6,21 @@ The editor is a development-mode frontend, `pill_editor`. It runs the developmen
 
 ## How do I run the editor?
 
-Build `pill_editor` on its own, then start it with `PROJECT_PATH` set. Run the commands from `modules/`.
+One command builds it and starts it, from the repository root:
+
+```powershell
+python devops/tools/pill.py run examples/local/project_rs --editor
+```
+```cmd
+python devops/tools/pill.py run examples/local/project_rs --editor
+```
+```bash
+python devops/tools/pill.py run examples/local/project_rs --editor
+```
+
+`pill.py` resolves the project, runs `cargo run --package pill_editor` from `modules/`, and hands the editor the project through `PROJECT_PATH`. The editor is therefore built immediately before it starts, which is what [Why must the editor be built right before it runs?](#why-must-the-editor-be-built-right-before-it-runs) requires. `--print-command` prints that line, and the environment it adds, without running it.
+
+To build the editor without starting it - before its suite, or to start it under a debugger yourself - build it on its own and start it with `PROJECT_PATH` set, from `modules/`:
 
 ```powershell
 cd modules

@@ -29,7 +29,7 @@ This page assumes you have read the [Rendering overview](rendering_overview.md).
 | Crate                    | Holds                                                                              | Links a graphics library | Registers                                | In a run                                                 |
 | ------------------------ | ---------------------------------------------------------------------------------- | ------------------------ | ---------------------------------------- | -------------------------------------------------------- |
 | `pill_renderer_api`      | the contract: `PillRenderer`, `RenderFrame`, the camera, surfaces, the light block | no                       | nothing                                  | always: the host links it                                |
-| `pill_rendering`         | the components, the six asset types, `RenderingManager`                            | no                       | every rendering component and asset type | always; first of all modules when a renderer is selected |
+| `pill_rendering`         | the components, the seven asset types, `RenderingManager`                          | no                       | every rendering component and asset type | always; first of all modules when a renderer is selected |
 | `pill_rendering_core`    | filling the render frame, camera and projection maths, draw order, picking maths   | no                       | nothing                                  | compiled into whichever renderer runs                    |
 | `pill_rendering_shaders` | the built-in HLSL shaders and, for the GPU renderer, their cooked WGSL             | no                       | nothing                                  | compiled into the GPU renderer                           |
 | `pill_renderer`          | the GPU renderer                                                                   | **wgpu**                 | the `rendering` system only              | only when there is a window to draw into                 |
@@ -79,7 +79,11 @@ Besides the trait, the contract holds the data that crosses between the world an
 
 Because the host links the contract, so changing it means restarting the host. Keeping it small keeps that rare.
 
-`MeshRendererComponent`, the material asset and the bloom chain are rendering data, not part of the contract, so they live in the data crate, which hot reloads. Only what every renderer must understand stays in the contract. A renderer says which data crate it draws with through `renderer_data` in its own manifest, so two renderers can share one data crate, as `pill_renderer` and `pill_software_renderer` share `pill_rendering`.
+::: warning A change to `pill_renderer_api` needs a host restart
+Hot reload never picks it up, because the host itself links the contract. Every other rendering crate reloads while the project runs.
+:::
+
+`MeshRendererComponent`, the material asset and the pass and pipeline assets are rendering data, not part of the contract, so they live in the data crate, which hot reloads. Only what every renderer must understand stays in the contract. A renderer says which data crate it draws with through `renderer_data` in its own manifest, so two renderers can share one data crate, as `pill_renderer` and `pill_software_renderer` share `pill_rendering`.
 
 ## Why are the data and the drawing separate crates?
 
@@ -179,7 +183,9 @@ The same renderer code is reached in four ways, and a headless run uses a stub.
 
 `attach` returns a future because creating a GPU device takes time, and a browser only finishes that work once control returns to its event loop. The software renderer returns a future too, so both renderers are attached the same way, even though it only allocates its framebuffer.
 
-In development, the renderer crosses the DLL boundary as a boxed `PillRenderer` behind a raw pointer. The host wraps it in a module renderer, calls the trait through it, and hands it back to the module's `pill_renderer_detach` export to be dropped. The module allocated the renderer, so the module frees it, while its DLL is still loaded. Attach and detach are two separate named exports, so a missing one fails at load time with its name.
+::: details How does the renderer cross the DLL boundary in development?
+As a boxed `PillRenderer` behind a raw pointer. The host wraps it in a module renderer, calls the trait through it, and hands it back to the module's `pill_renderer_detach` export to be dropped. The module allocated the renderer, so the module frees it, while its DLL is still loaded. Attach and detach are two separate named exports, so a missing one fails at load time with its name.
+:::
 
 On an embedded device, there is no window. The project inserts a `DisplayOutputSlot` resource holding the code that sends pixels to its display, and the player attaches the renderer at that display's size. [The software renderer](software_renderer.md#how-do-the-pixels-reach-a-screen) explains what happens to the pixels after that.
 
@@ -227,19 +233,25 @@ Anything that points into a DLL, because a value in the world outlives the DLL t
 - **Owned copies.** Each surface's camera is copied into the frame. `RenderCapabilities::consumed_components` is a `Vec<String>`, not a `&'static` slice, because a renderer builds it inside its own DLL.
 - **No state that belongs to one renderer generation.** "Which UI producer did I last log" is a static inside the renderer. A reload gives the new generation fresh statics, so it starts over.
 
-The resources that cross the DLL boundary each have a **pinned shared name**: the host and every generation of a renderer find the same resource by it. Tests assert the exact strings. A name is an identity, not a path, so "correcting" one would register a second resource and leave the first one stale.
+The resources, components and assets that cross the DLL boundary each have a **pinned shared name**: the host and every generation of a renderer find the same type by it. Tests assert the exact strings.
 
-| Resource or component                                                                                                          | Pinned shared name                 |
+::: warning Never "correct" a pinned shared name
+A shared name is an identity, not a path. Changing one registers a second type beside the first, and the values stored under the old name go stale. Some names still say `pill_rendering` although the type lives in the contract crate. That is on purpose.
+:::
+
+| Resource, component or asset                                                                                                   | Pinned shared name                 |
 | ------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------- |
 | `RenderFrame`                                                                                                                  | `pill_rendering::RenderFrame`      |
 | `RenderingManager`                                                                                                             | `pill_rendering::RenderingManager` |
 | `CameraComponent`                                                                                                              | `pill_rendering::CameraComponent`  |
 | `MeshRendererComponent`, `DirectionalLightComponent`, `AmbientLightComponent`                                                  | `pill_rendering::<type name>`      |
+| `SkyComponent`, `FogComponent`, `PostProcessingComponent`                                                                      | `pill_rendering::<type name>`      |
+| the assets: `Mesh`, `Texture`, `Shader`, `Material`, `RenderPass`, `RenderingPipeline`, `PostProcessProfile`                   | `pill_rendering::<type name>`      |
 | `TransformComponent`                                                                                                           | `pill_engine::TransformComponent`  |
 | `SurfaceCameras`, `DebugDraw`, `GizmoRegistry`, `DisplayOutputSlot`                                                            | `pill_renderer_api::<type name>`   |
 | `SelectionOutlines`, `PickRequests`, `PickResults`, `PreviewRequests`, `PreviewResults`, `SnapshotRequests`, `SnapshotResults` | `pill_renderer_api::<type name>`   |
 
-A resource can also list the names it was stored under before. `RenderFrame` still answers to `pill_master_renderer::RenderFrame`, so a snapshot saved before the rename still finds its value.
+A type can also list the names it was stored under before. `RenderFrame`, the camera, the sky component and every asset type except `PostProcessProfile`, which came later, still answer to the names they had before the rendering crates were renamed. A snapshot, a `.meta` file or a scene saved then still finds its value.
 
 ### What does each kind of edit rebuild?
 
@@ -265,9 +277,19 @@ Each rendering resource declares what an editor Play session does with it.
 
 ## What warns about components the renderer ignores?
 
-The host does. A renderer lists the components it reads in `RenderCapabilities::consumed_components`: the transform, the camera, the mesh renderer and the two light components. The host compares that list with the rendering components the project's entities carry, and logs `entities carry a render component the active renderer does not draw; it has no effect on the picture` when it finds one the renderer ignores.
+The host does. A renderer lists the components it reads in `RenderCapabilities::consumed_components`. The host compares that list with the rendering components the project's entities carry, and logs `entities carry a render component the active renderer does not draw; it has no effect on the picture` when it finds one the renderer ignores.
 
 This catches a component that only another renderer's data crate draws. The list is built from the component types themselves, so it cannot drift from them.
+
+Both renderers report the same list, from `pill_rendering_core`:
+
+| Component                                                  | GPU renderer | Software renderer              |
+| ---------------------------------------------------------- | ------------ | ------------------------------ |
+| transform, camera, mesh renderer, the two light components | reads        | reads                          |
+| `FogComponent`                                             | reads        | reads, using its fixed `color` |
+| `SkyComponent`, `PostProcessingComponent`                  | reads        | **ignores, without a warning** |
+
+So a sky or a post-processing profile in a project the software renderer draws changes nothing, and the log does not say so.
 
 ## Where is this configured?
 

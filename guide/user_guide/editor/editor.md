@@ -6,7 +6,21 @@ The editor shows your project while it runs: the scene in one or more viewports,
 
 ## How do I run the editor?
 
-Build the editor, then start it with `PROJECT_PATH` pointing at your project. Run both commands from the `modules/` folder.
+One command builds it and starts it, from the repository root:
+
+```powershell
+python devops/tools/pill.py run examples/my_project --editor
+```
+```cmd
+python devops/tools/pill.py run examples/my_project --editor
+```
+```bash
+python devops/tools/pill.py run examples/my_project --editor
+```
+
+`pill.py` resolves the project, builds `pill_editor` from `modules/` and starts it with `PROJECT_PATH` pointing at your project, so the editor is always built right before it starts. `--print-command` prints the line it runs, without running it.
+
+To build the editor without starting it, build it on its own and start it with `PROJECT_PATH` set, from the `modules/` folder:
 
 ```powershell
 cd modules

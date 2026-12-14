@@ -130,7 +130,7 @@ These blocks are pseudocommands, not shell scripts: environment assignments are 
 cargo run -p pill_standalone --features rendering
 ```
 
-`--headless`, or a project that enables no renderer, drops `--features rendering`. `--editor` names `pill_editor` instead of `pill_standalone`. The rest is the host's own work: it writes the module wrappers and builds them with its own `cargo build`, as [How does development mode build a project?](#how-does-development-mode-build-a-project) describes.
+`--headless`, or a project that enables no renderer, drops `--features rendering`. `--editor` names `pill_editor` instead of `pill_standalone` and carries no feature: the editor links the renderer unconditionally, because it is always a window. The rest is the host's own work: it writes the module wrappers and builds them with its own `cargo build`, as [How does development mode build a project?](#how-does-development-mode-build-a-project) describes.
 
 ### A standalone build
 

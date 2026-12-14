@@ -2,7 +2,7 @@
 
 ## Summary
 
-At the end of every update, the `rendering` system reads the world and fills the **render frame**: the instances to draw, the pass chain, the camera of every surface, the lights, the clock, debug drawing, the editor's requests and the UI. Then the frontend hands the render frame and the asset store to the renderer, which draws and presents it.
+At the end of every update, the `rendering` system reads the world and fills the **render frame**: the instances to draw, the pass chain, the camera of every surface, the lights, the sky and the fog, the clock, debug drawing, the editor's requests and the UI. Then the frontend hands the render frame and the asset store to the renderer, which draws and presents it.
 
 Both renderers fill the render frame with the same shared function, `pill_rendering_core::frame::update_frame`. The render frame therefore means the same thing whichever renderer draws it, and both follow the same rules for running the pass chain. This page follows one update from the world to the presented picture.
 
@@ -42,21 +42,24 @@ At the end of every update, after every project system and every script. It is d
 
 **Each renderer registers its own `rendering` system**, and both do the same thing. The system reads the world's resources and queries into plain values and hands them to `update_frame`. All the decisions live in that shared function, so the two systems cannot drift apart.
 
-**Why does the system belong to the renderer, not to the data crate?** Because filling a render frame is only worth doing when something draws it. A headless run loads no renderer, so it has no `rendering` system and spends nothing on a render frame nobody reads. It also means a renderer reload replaces the system together with the renderer, so the system and the renderer always come from the same build.
+::: details Why does the system belong to the renderer, not to the data crate?
+Because filling a render frame is only worth doing when something draws it. A headless run loads no renderer, so it has no `rendering` system and spends nothing on a render frame nobody reads. It also means a renderer reload replaces the system together with the renderer, so the system and the renderer always come from the same build.
+:::
 
 The system reads:
 
-| From the world                                         | Used for                                                    |
-| ------------------------------------------------------ | ----------------------------------------------------------- |
-| `AssetManager`                                         | resolving meshes, materials and the pipeline                |
-| `RenderingManager`                                     | the selected pipeline and the appended pipelines            |
-| `Time`                                                 | this update's duration                                      |
-| `SurfaceCameras`                                       | cameras bound to surfaces, and the grid switch              |
-| `DebugDraw`                                            | the debug lines, labels and gizmo handles systems drew      |
-| `SelectionOutlines`, `SnapshotRequests`, `EditorIcons` | the editor's outlines, picks and previews, and scene icons  |
-| `UiFrameSlot`                                          | the UI the project published this update                    |
-| `RayTracedShadows`, `RayTracedReflections`             | whether the project asks for traced shadows and reflections |
-| cameras, drawables, directional and ambient lights     | queries over their components                               |
+| From the world                                         | Used for                                                                  |
+| ------------------------------------------------------ | ------------------------------------------------------------------------- |
+| `AssetManager`                                         | resolving meshes, materials and the pipeline                              |
+| `RenderingManager`                                     | the selected pipeline and the appended pipelines                          |
+| `Time`                                                 | this update's duration                                                    |
+| `SurfaceCameras`                                       | cameras bound to surfaces, and the grid switch                            |
+| `DebugDraw`                                            | the debug lines, labels and gizmo handles systems drew                    |
+| `SelectionOutlines`, `SnapshotRequests`, `EditorIcons` | the editor's outlines, picks and previews, and scene icons                |
+| `UiFrameSlot`                                          | the UI the project published this update                                  |
+| `RayTracedShadows`, `RayTracedReflections`             | whether the project wants traced shadows and reflections                  |
+| cameras, drawables, directional and ambient lights     | queries over their components                                             |
+| the sky, the fog and post-processing                   | queries over `SkyComponent`, `FogComponent` and `PostProcessingComponent` |
 
 A world missing the render frame resource or the asset store is not an error. The system returns, and nothing is drawn.
 
@@ -64,23 +67,25 @@ A world missing the render frame resource or the asset store is not an error. Th
 
 Everything a renderer needs for one update, as plain values.
 
-| Field                                          | What it holds                                                                                    |
-| ---------------------------------------------- | ------------------------------------------------------------------------------------------------ |
-| `instances`                                    | one entry per drawable entity: its entity, transform, mesh key, material key and rendering order |
-| `passes`, `chain_source`, `chain_generation`   | the pass chain, what it was resolved from, and a counter that moves each time it is resolved     |
-| `append_passes`                                | passes other owners added after the chain, each with the surfaces it runs on                     |
-| `surface_views`                                | the camera each surface draws through this update                                                |
-| `lights`                                       | the light block: up to four directional lights and the summed ambient light                      |
-| `seconds`, `delta_seconds`, `sequence`         | the frame's own clock and the update's number, for shaders that animate                          |
-| `debug`                                        | debug lines, labels and gizmo shapes                                                             |
-| `outlines`                                     | the entities to outline, and the outline colour                                                  |
-| `editor_views`, `grid_cell_size`               | the surfaces the editor looks through, and the scene grid's spacing                              |
-| `snapshot_requests`                            | the picks and previews the editor asked for                                                      |
-| `icon_sheet`, `icon_quads`                     | the editor's scene icons                                                                         |
-| `ray_traced_shadows`, `ray_traced_reflections` | the project's ray tracing switches                                                               |
-| `sky`                                          | the material the scene's sky draws with, plus the panorama and appearance that material gives    |
-| `post_processing`                              | the scene's post-processing materials, each matched to a running pass by the shader both name    |
-| `ui`                                           | the UI draw lists and the textures they sample                                                   |
+| Field                                        | What it holds                                                                                            |
+| -------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| `instances`                                  | one entry per drawable entity: its entity, transform, mesh key, material key and rendering order         |
+| `passes`, `chain_source`, `chain_generation` | the pass chain, what it was resolved from, and a counter that moves each time it is resolved             |
+| `append_passes`                              | passes other owners added after the chain, each with the surfaces it runs on                             |
+| `surface_views`                              | the camera each surface draws through this update                                                        |
+| `lights`                                     | the light block: up to four directional lights and the summed ambient light                              |
+| `seconds`, `delta_seconds`, `sequence`       | the frame's own clock and the update's number, for shaders that animate                                  |
+| `debug`                                      | debug lines, labels and gizmo shapes                                                                     |
+| `outlines`                                   | the entities to outline, and the outline colour                                                          |
+| `editor_views`, `grid_cell_size`             | the surfaces the editor looks through, and the scene grid's spacing                                      |
+| `snapshot_requests`                          | the picks and previews the editor asked for                                                              |
+| `icon_sheet`, `icon_quads`                   | the editor's scene icons                                                                                 |
+| `provider_toggles`                           | which roles the project wants this update, keyed by role name (`shadow_visibility`, `reflection_colour`) |
+| `sky`                                        | the material the scene's sky draws with, plus the panorama and appearance that material gives            |
+| `post_processing`                            | the scene's post-processing materials, each matched to a running pass by the shader both name            |
+| `fog`                                        | the fog's density and its colour, already resolved                                                       |
+| `background`                                 | the colour the picture starts from: `RenderingManager::set_background`, or the engine's default grey     |
+| `ui`                                         | the UI draw lists and the textures they sample                                                           |
 
 The render frame is a world resource, so it outlives any one renderer. [Why rendering is split into crates and renderers](renderers_split.md#what-must-the-render-frame-never-hold) explains why it holds keys and `BTreeMap`s rather than handles and `HashMap`s.
 
@@ -89,7 +94,7 @@ The render frame is a world resource, so it outlives any one renderer. [Why rend
 In four steps. The chain is resolved again only when it could have changed. Everything else is rebuilt every update.
 
 1. **Resolve the pass chain**, if its inputs moved.
-2. **Copy this update's values**: the clock, the debug geometry, the outlines, the instances and the lights.
+2. **Copy this update's values**: the clock, the debug geometry, the outlines, the instances, the lights, the sky, the fog and the background.
 3. **Choose a camera for each surface**, and mark the surfaces the editor looks through.
 4. **Publish the UI** the project produced.
 
@@ -145,6 +150,7 @@ Into the **light block**: a fixed-size value every lit shader reads, filled from
 
 - **Directional lights**: the first four, in entity order. Each one gets its colour, its intensity, whether it casts shadows, and the direction from a surface toward the light.
 - **Ambient lights**: all of them, added together into one colour.
+- **The sky's light**: when the scene has a sky, the panorama's average brightness, scaled by the sky's exposure and tint, joins the ambient colour. A scene lit by a sky therefore needs no ambient light to keep its shadowed sides from going black.
 
 The block's fields:
 
@@ -156,9 +162,11 @@ The block's fields:
 
 A directional light shines along its entity's forward axis, which is `-Z` turned by the entity's rotation. Shading needs the direction toward the light, so the block stores the entity's `+Z` axis. A rotation that is not finite, or has no length, reads as no rotation at all.
 
-A scene with more than four directional lights keeps the first four. The rest are ignored, and the log says so once per renderer build, not once per update.
+::: warning Only four directional lights reach the shaders
+A scene with more than four directional lights keeps the first four, in entity order. The rest are ignored, and the log says so once per renderer build, not once per update.
+:::
 
-**A scene is lit only by the lights it declares.** With no light component in the world, every count in the block is zero and every lit surface comes out black. There is no hidden default light: a hidden one would light a scene the project thinks is dark, and would differ between renderers.
+**A scene is lit only by the lights it declares, plus its sky.** With no light component and no sky, every count in the block is zero and every lit surface comes out black. There is no hidden default light: a hidden one would light a scene the project thinks is dark, and would differ between renderers.
 
 The two renderers read the same block in different ways:
 
@@ -167,6 +175,20 @@ The two renderers read the same block in different ways:
 
 > **Example:** `examples/cube/cube_rust` adds one directional light, rotated so it shines down and to the side, and one ambient light. The light block holds one directional light and the ambient colour. Delete the directional light entity in the editor, and on the next update the block holds only the ambient term, so the cube is dimly and evenly lit, with no shading on its faces.
 
+### How is the fog chosen?
+
+From a `FogComponent` in the world. A scene should have one at most: with several, the system takes the first one its query returns. A scene with none has no fog, and the lit shaders leave every colour exactly as it was.
+
+The component stores a **density** (how quickly the fog thickens with distance; `0` draws none) and **where its colour comes from**:
+
+| `color_source`     | The fog's colour                                                               |
+| ------------------ | ------------------------------------------------------------------------------ |
+| `Sky`, the default | the horizon of the scene's sky, so the fog and the sky read as one environment |
+| `Fixed`            | the component's own `color`, whatever sky the scene has                        |
+
+The frame carries one resolved colour, so a renderer draws fog without looking at the sky. A `Sky` fog in a scene with no sky, or with a sky that does not resolve, falls back to the component's `color`. The software renderer draws no sky, so it always uses that colour. A negative density is clamped to zero.
+
+Every lit shader blends toward the fog colour by an exponential-squared factor of the distance from the camera: `1 - exp(-(density * distance)^2)`.
 ### What happens to the clock, debug drawing and UI?
 
 - **The clock** grows by the update's own duration, read from `Time`. The render frame keeps its own `seconds` instead of copying the world's, so a shader sees time grow by exactly the step the project's systems saw.
@@ -212,6 +234,7 @@ These rules are what a pass chain means. Both renderers follow them, so a chain 
 | Which instances does a geometry pass draw? | the runs whose shader is the pass's shader; a pass with no shader draws all of them | every instance                                                               |
 | Which fullscreen shaders run?              | any shader the asset store holds                                                    | only shaders it has generated code for; any other fullscreen pass is skipped |
 | Which pass kinds run?                      | all three                                                                           | those the software renderer config allows                                    |
+| Appended passes                            | run on the surfaces each one names                                                  | none: its `rendering` system hands the frame no appended pipelines           |
 | Draw order after the chain                 | overlay, then UI                                                                    | UI, then debug lines and labels                                              |
 | How many surfaces                          | as many as the frontend attaches                                                    | one: the display                                                             |
 

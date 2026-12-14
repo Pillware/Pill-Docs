@@ -457,6 +457,22 @@ pages:
       - modules/rendering/pill_renderer_api/src/components/camera.rs
       - modules/rendering/pill_renderer_api/src/lights.rs
     verified_at: null
+  engine_guide/rendering/rendering_troubleshooting.md:
+    covers:
+      - modules/extensions/rendering/pill_renderer/modules/runtime/src/chain.rs
+      - modules/extensions/rendering/pill_renderer/modules/runtime/src/frame.rs
+      - modules/extensions/rendering/pill_renderer/modules/runtime/src/ray_tracing
+      - modules/extensions/rendering/pill_renderer/modules/runtime/src/rendering_resources_manager.rs
+      - modules/extensions/rendering/pill_renderer/modules/runtime/src/surface.rs
+      - modules/extensions/rendering/pill_rendering_core/modules/runtime/core/src/frame.rs
+      - modules/extensions/rendering/pill_software_renderer/modules/runtime/config/src/lib.rs
+      - modules/extensions/rendering/pill_software_renderer/modules/runtime/core/src/renderer.rs
+      - modules/hosting/pill_development_host/src/runtime.rs
+      - modules/hosting/pill_development_host/src/watchers/shader.rs
+      - modules/hosting/pill_player/src/rendering.rs
+      - modules/rendering/pill_renderer_api/src/shadows.rs
+      - modules/ui/pill_project_ui/src/lib.rs
+    verified_at: null
   engine_guide/rendering/render_passes.md:
     covers:
       - modules/extensions/rendering/pill_renderer/modules/runtime/src/chain.rs

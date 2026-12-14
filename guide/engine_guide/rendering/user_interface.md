@@ -21,15 +21,15 @@ This page assumes you know how an update is drawn. If not, read [Rendering overv
                     data)             a renderer)    per update)             over each surface)
 ```
 
-| Question                                       | Short answer                                                                    |
-| ---------------------------------------------- | ------------------------------------------------------------------------------- |
+| Question                                       | Short answer                                                                        |
+| ---------------------------------------------- | ----------------------------------------------------------------------------------- |
 | What does a project need?                      | `pill_project_ui::install` from the entry point, and a system calling `GameUi::run` |
-| What reaches the renderer?                     | Plain `pill_ui_frame` data: triangles, clip rectangles and whole images         |
-| Which renderers paint it?                      | Both, from the same draw data                                                    |
-| Does a click on the UI also reach the project? | Yes. Check `GameUi::wants_pointer` and `wants_keyboard` to ignore it             |
-| How is the look set?                           | A complete base `Theme` in code, plus an optional sparse `.theme` file           |
-| Does the UI survive a hot reload?              | Yes, as long as you never store your own types inside the egui context          |
-| Is the editor's UI built the same way?         | No: it is a module the editor's executable paints, with one shared egui copy     |
+| What reaches the renderer?                     | Plain `pill_ui_frame` data: triangles, clip rectangles and whole images             |
+| Which renderers paint it?                      | Both, from the same draw data                                                       |
+| Does a click on the UI also reach the project? | Yes. Check `GameUi::wants_pointer` and `wants_keyboard` to ignore it                |
+| How is the look set?                           | A complete base `Theme` in code, plus an optional sparse `.theme` file              |
+| Does the UI survive a hot reload?              | Yes, as long as you never store your own types inside the egui context              |
+| Is the editor's UI built the same way?         | No: it is a module the editor's executable paints, with one shared egui copy        |
 
 ---
 
@@ -37,12 +37,16 @@ This page assumes you know how an update is drawn. If not, read [Rendering overv
 
 A project needs **two things**: install the UI from its entry point, and draw it every update from a system.
 
-**Step 1: depend on `pill_project_ui`.** It brings egui with it. Never add egui to your project yourself: every module must use the one copy `pill_project_ui` pins.
+**Step 1: depend on `pill_project_ui`.** It brings egui with it. The path below is the one a project in `examples/<name>/<name>_rust` uses, as the pills example does.
 
 ```toml
 [dependencies]
-pill_project_ui = { path = "../../modules/ui/pill_project_ui" }
+pill_project_ui = { path = "../../../modules/ui/pill_project_ui" }
 ```
+
+::: warning Never add egui to your project yourself
+Reach egui as `pill_project_ui::egui`, so every artifact shares the one copy `pill_project_ui` pins. [Why does the renderer never see egui?](#why-does-the-renderer-never-see-egui) explains what a second copy breaks.
+:::
 
 **Step 2: install the UI from the entry point that runs on every load.** This puts two resources into the world: `GameUi`, which holds the egui context, and `UiFrameSlot`, where the finished UI waits for the renderer.
 
@@ -57,10 +61,10 @@ pub fn init(engine: &mut Engine) -> u32 {
 
 The install must run again after every hot reload, because a reload releases the resource types the new generation does not register again ([How does the UI survive a hot reload?](#how-does-the-ui-survive-a-hot-reload) explains why that is safe). Where to put it depends on your entry point:
 
-| Your project declares                     | Put the install in | Because                                                     |
-| ----------------------------------------- | ------------------ | ----------------------------------------------------------- |
-| `#[pill_project]`                         | `init`             | With no `register` function, `init` runs on every load      |
-| `#[pill_project(register = my_register)]` | `my_register`      | `init` runs only once; `register` runs on every load        |
+| Your project declares                     | Put the install in | Because                                                |
+| ----------------------------------------- | ------------------ | ------------------------------------------------------ |
+| `#[pill_project]`                         | `init`             | With no `register` function, `init` runs on every load |
+| `#[pill_project(register = my_register)]` | `my_register`      | `init` runs only once; `register` runs on every load   |
 
 **Step 3: draw the UI from a system.** The system captures this update's input, then calls `GameUi::run` with a closure that describes the UI.
 
@@ -149,14 +153,14 @@ Your UI system builds the UI during the update, and the renderer paints it at th
 
 Everything in `pill_ui_frame` is plain data that any renderer can draw:
 
-| Type          | What it holds                                                                       |
-| ------------- | ----------------------------------------------------------------------------------- |
-| `UiVertex`    | A position in logical pixels, a texture coordinate and a colour                     |
-| `DrawCommand` | `PushClip(rect)`, `PopClip`, or `Draw { texture, first_index, index_count }`        |
-| `DrawList`    | One update's vertices, indices and commands                                         |
-| `UiDraw`      | One `DrawList` plus the surface it belongs on and its scale factor                  |
-| `UiTexture`   | One whole image: id, size, RGBA pixels, a revision number                           |
-| `UiFrame`     | Every `UiDraw` of this update, plus the images that changed                         |
+| Type          | What it holds                                                                |
+| ------------- | ---------------------------------------------------------------------------- |
+| `UiVertex`    | A position in logical pixels, a texture coordinate and a colour              |
+| `DrawCommand` | `PushClip(rect)`, `PopClip`, or `Draw { texture, first_index, index_count }` |
+| `DrawList`    | One update's vertices, indices and commands                                  |
+| `UiDraw`      | One `DrawList` plus the surface it belongs on and its scale factor           |
+| `UiTexture`   | One whole image: id, size, RGBA pixels, a revision number                    |
+| `UiFrame`     | Every `UiDraw` of this update, plus the images that changed                  |
 
 Each `UiDraw` names its surface, so a project with two windows can draw a different UI in each. The editor's `Game` tab shows the primary surface, so `PRIMARY_SURFACE` is where a project's UI appears in the editor too.
 
@@ -213,10 +217,10 @@ The UI and the rest of your project read the **same** input. egui does not consu
 
 After every pass, `GameUi` records what the UI claimed:
 
-| Method                     | `true` when                                                         |
-| -------------------------- | ------------------------------------------------------------------- |
-| `GameUi::wants_pointer()`  | The pointer is over a UI window, or the UI is dragging something    |
-| `GameUi::wants_keyboard()` | A UI text field has keyboard focus                                  |
+| Method                     | `true` when                                                      |
+| -------------------------- | ---------------------------------------------------------------- |
+| `GameUi::wants_pointer()`  | The pointer is over a UI window, or the UI is dragging something |
+| `GameUi::wants_keyboard()` | A UI text field has keyboard focus                               |
 
 > **Example:** the pills example's camera turns the view while the right mouse button is held. Without a check, dragging a UI slider with the right button would also spin the camera. `examples/pills/pills_rust/src/camera.rs` checks first:
 >
@@ -253,17 +257,21 @@ Pixels in the frame use straight alpha: each colour channel is stored as it is, 
 
 Both renderers paint the same `UiFrame`, last, over the scene and the overlay of the surface each `UiDraw` names.
 
-| Step                 | GPU renderer                                                        | Software renderer                                                         |
-| -------------------- | ------------------------------------------------------------------- | ------------------------------------------------------------------------- |
-| Keeping textures     | uploads a texture when its revision changes                         | keeps each texture as the producer's shared image, replaced when its revision changes |
-| Clipping             | each clip rectangle becomes a GPU scissor rectangle                 | a reused clip stack; each triangle is filled only inside the current clip |
-| Size                 | logical pixels times the list's scale factor                        | mapped onto the display by `scale_factor * display_width / window_width`  |
-| Drawing              | one call per surface; debug labels are drawn as one more list       | textured, vertex-coloured triangles blended into the framebuffer          |
-| Order with debug lines | the overlay's lines first, then labels and the UI                 | the UI first, then the debug lines and labels over it                     |
+| Step                   | GPU renderer                                                  | Software renderer                                                                     |
+| ---------------------- | ------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| Keeping textures       | uploads a texture when its revision changes                   | keeps each texture as the producer's shared image, replaced when its revision changes |
+| Clipping               | each clip rectangle becomes a GPU scissor rectangle           | a reused clip stack; each triangle is filled only inside the current clip             |
+| Size                   | logical pixels times the list's scale factor                  | mapped onto the display by `scale_factor * display_width / window_width`              |
+| Drawing                | one call per surface; debug labels are drawn as one more list | textured, vertex-coloured triangles blended into the framebuffer                      |
+| Order with debug lines | the overlay's lines first, then labels and the UI             | the UI first, then the debug lines and labels over it                                 |
 
-**Why does the software renderer scale the layout?** So a UI laid out for a window keeps its shape on a 240-pixel display, only smaller. A project builds its UI once, and either renderer shows it.
+::: details Why does the software renderer scale the layout?
+So a UI laid out for a window keeps its shape on a 240-pixel display, only smaller. A project builds its UI once, and either renderer shows it.
+:::
 
-**Why does the software renderer draw debug lines over the UI?** On a small display, a UI window can cover most of the screen. Drawing debug lines and labels last keeps them readable.
+::: details Why does the software renderer draw debug lines over the UI?
+On a small display, a UI window can cover most of the screen. Drawing debug lines and labels last keeps them readable.
+:::
 
 ---
 
@@ -352,7 +360,9 @@ Your UI system can be patched like any other: in a development build it runs thr
 
 ### What is the one rule your UI code must follow?
 
-**Never store your own types or closures inside the egui context.**
+::: warning Never store your own types or closures inside the egui context
+After a hot reload, egui would run code from your unloaded DLL, and the program crashes.
+:::
 
 egui's context can keep values of any type alive between passes: `ctx.data_mut(...)`, repaint callbacks, `on_begin_pass` plugins, paint callbacks. A value your project stores there carries pointers into your project's DLL: the code that drops it, and the methods of its type. After a hot reload, that DLL is unloaded. The next time egui touches the value, it runs code that is no longer there, and the program crashes.
 
@@ -366,13 +376,13 @@ egui's context can keep values of any type alive between passes: `ctx.data_mut(.
 
 The UI does not notice. The UI state lives in `pill_project_ui`, not in the renderer. The new painter starts empty and asks for every texture again ([How do images and fonts reach the renderer?](#how-do-images-and-fonts-reach-the-renderer)), and the next update looks the same as before.
 
-| Edit                         | What happens to the UI                                       |
-| ---------------------------- | ------------------------------------------------------------ |
-| A UI system's body           | Hot patched; nothing reloads                                 |
-| Other project code           | The project reloads; `GameUi` and its context are kept       |
-| `res/ui/*.theme` or a font   | Reimported; the theme is merged and applied again            |
-| The renderer module          | The painter is rebuilt and re-uploads every texture          |
-| `pill_project_ui` itself     | Needs a restart: it is a shared DLL that never reloads       |
+| Edit                       | What happens to the UI                                 |
+| -------------------------- | ------------------------------------------------------ |
+| A UI system's body         | Hot patched; nothing reloads                           |
+| Other project code         | The project reloads; `GameUi` and its context are kept |
+| `res/ui/*.theme` or a font | Reimported; the theme is merged and applied again      |
+| The renderer module        | The painter is rebuilt and re-uploads every texture    |
+| `pill_project_ui` itself   | Needs a restart: it is a shared DLL that never reloads |
 
 ---
 
@@ -382,23 +392,23 @@ The editor uses egui too, but it is built the other way around: the UI is a hot-
 
 ### Why can the editor pass egui output directly, when the project cannot?
 
-Because the editor has exactly **one** egui copy for the executable and the shell: the one inside the shared `pill_editor_core` DLL. Both sides link that DLL, so an egui triangle list built by the shell is the same type the executable paints. `EguiShellFrame` therefore carries egui's own `ClippedPrimitive`s and texture deltas, and the executable draws them with `egui-wgpu`.
+Because the editor has exactly **one** egui copy for the executable and the shell: the one inside the shared `pill_editor_core` DLL. Both sides link that DLL, so an egui triangle list built by the shell is the same type the executable paints. `EditorShellFrame` therefore carries egui's own `ClippedPrimitive`s and texture deltas, and the executable draws them with `egui-wgpu`.
 
 The project's UI is in a different position: the renderer that paints it is a separately built module that must not link egui at all. So the project's UI is converted into plain `pill_ui_frame` data first.
 
-Even in the editor, only plain data crosses: no GPU handles, and no callbacks. `EguiShellFrame` drops egui's paint callbacks, because a callback is code from the shell module, and the module can be unloaded.
+Even in the editor, only plain data crosses: no GPU handles, and no callbacks. `EditorShellFrame` drops egui's paint callbacks, because a callback is code from the shell module, and the module can be unloaded.
 
 ### The project's UI and the editor's UI side by side
 
-| Question                          | Project UI (`pill_project_ui`)               | Editor UI (shell module)                            |
-| --------------------------------- | -------------------------------------------- | --------------------------------------------------- |
-| Where does the egui pass run?     | Your system, through `GameUi::run`           | The `egui_shell` post-update system                 |
-| Who paints it?                    | The selected renderer                        | The editor executable, with `egui-wgpu`             |
-| What crosses to the painter?      | Plain `pill_ui_frame` data                   | egui's own triangles, through one shared egui copy  |
-| Where is it drawn?                | Over the scene, on the surface it names      | In an overlay above the scene's child windows       |
-| Where does the context live?      | `GameUi`, in the `pill_project_ui` DLL       | `EguiShellState`, in the `pill_editor_core` DLL     |
-| How does it change the world?     | Directly, like any system                    | Through commands the executable applies             |
-| Ships with the project?           | Yes, in every build                          | Never; development only                             |
+| Question                      | Project UI (`pill_project_ui`)          | Editor UI (shell module)                                       |
+| ----------------------------- | --------------------------------------- | -------------------------------------------------------------- |
+| Where does the egui pass run? | Your system, through `GameUi::run`      | The shell's `editor_shell` system, in the `post_project` phase |
+| Who paints it?                | The selected renderer                   | The editor executable, with `egui-wgpu`                        |
+| What crosses to the painter?  | Plain `pill_ui_frame` data              | egui's own triangles, through one shared egui copy             |
+| Where is it drawn?            | Over the scene, on the surface it names | In an overlay above the scene's child windows                  |
+| Where does the context live?  | `GameUi`, in the `pill_project_ui` DLL  | `EditorShellState`, in the `pill_editor_core` DLL              |
+| How does it change the world? | Directly, like any system               | Through commands the executable applies                        |
+| Ships with the project?       | Yes, in every build                     | Never; development only                                        |
 
 The project's UI also runs inside the editor: it is drawn on the project's primary surface, which is the window the editor's `Game` tab shows.
 
@@ -408,35 +418,35 @@ The project's UI also runs inside the editor: it is drawn on the project's prima
 
 The project's UI and the renderers log under `engine::ui`. The theme lines are under `engine::engine` for the project and `engine::editor` for the editor.
 
-| Log line                                    | Means                                                                          |
-| ------------------------------------------- | ------------------------------------------------------------------------------ |
-| `producer=game`                             | The world has a `UiFrameSlot`: the project's UI feeds the render frame          |
-| `producer=none`                             | No UI was installed; the render frame carries no UI                            |
-| `surface=0 draws=1 vertices=…`              | What the GPU renderer's UI painter drew on a surface; logged every 120 updates |
-| `theme applied` with `layers=code,file`     | The project's theme was merged and applied; `layers=code` means no `.theme` file |
-| `theme applied` under `engine::editor`      | The editor's merged theme was installed                                        |
-| `theme refused: …`                          | A `.theme` file or a font was rejected; the previous theme stays               |
-| `theme refused layer=…`                     | The editor rejected one of its theme layers; the other layers still apply      |
+| Log line                                | Means                                                                            |
+| --------------------------------------- | -------------------------------------------------------------------------------- |
+| `producer=game`                         | The world has a `UiFrameSlot`: the project's UI feeds the render frame           |
+| `producer=none`                         | No UI was installed; the render frame carries no UI                              |
+| `surface=0 draws=1 vertices=…`          | What the GPU renderer's UI painter drew on a surface; logged every 120 updates   |
+| `theme applied` with `layers=code,file` | The project's theme was merged and applied; `layers=code` means no `.theme` file |
+| `theme applied` under `engine::editor`  | The editor's merged theme was installed                                          |
+| `theme refused: …`                      | A `.theme` file or a font was rejected; the previous theme stays                 |
+| `theme refused layer=…`                 | The editor rejected one of its theme layers; the other layers still apply        |
 
 ## Where does each part live?
 
-| What                                         | Where                                                                                    |
-| -------------------------------------------- | ---------------------------------------------------------------------------------------- |
-| `GameUi`, `install`, `install_with_theme`    | `modules/ui/pill_project_ui/src/lib.rs`                                                  |
-| The input bridge (`InputFrame`, `raw_input`) | `modules/ui/pill_project_ui/src/input.rs`                                                |
-| egui triangles → `DrawList`                  | `modules/ui/pill_project_ui/src/convert.rs`                                              |
-| The texture mirror                           | `modules/ui/pill_project_ui/src/textures.rs`                                             |
-| Draw data, `UiFrameSlot`                     | `modules/rendering/pill_ui_frame/src/` (`slot.rs` holds the slot and the resend request) |
-| `Theme`, `.theme` files, fonts               | `modules/ui/pill_ui_theme/src/`                                                          |
-| Theme → egui style, `ChunkyButton`           | `modules/ui/pill_ui_kit/src/`                                                            |
-| Slot → `RenderFrame.ui` (GPU renderer)       | `modules/extensions/rendering/pill_renderer/modules/runtime/src/frame.rs`                |
-| Slot → `RenderFrame.ui` (software renderer)  | `modules/extensions/rendering/pill_software_renderer/modules/runtime/core/src/frame.rs`  |
-| The GPU renderer's UI painter                | `modules/extensions/rendering/pill_renderer/modules/runtime/src/ui/renderer.rs`          |
-| The software renderer's UI painter           | `modules/extensions/rendering/pill_software_renderer/modules/runtime/core/src/ui.rs`     |
-| The editor's model, boundary, session        | `modules/editor/pill_editor_core/src/` (`boundary.rs`, `session.rs`)                     |
-| The editor's shell module and its tabs       | `modules/editor/pill_editor_shell/src/shell/`                                            |
-| The editor's overlay and child windows       | `modules/editor/pill_editor/src/overlay.rs`, `runner/windows.rs`                         |
-| A working example                            | `examples/pills/pills_rust/src/ui.rs`, `camera.rs`, `game.rs`, `res/ui/accent.theme`     |
+| What                                         | Where                                                                                             |
+| -------------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| `GameUi`, `install`, `install_with_theme`    | `modules/ui/pill_project_ui/src/lib.rs`                                                           |
+| The input bridge (`InputFrame`, `raw_input`) | `modules/ui/pill_project_ui/src/input.rs`                                                         |
+| egui triangles → `DrawList`                  | `modules/ui/pill_project_ui/src/convert.rs`                                                       |
+| The texture mirror                           | `modules/ui/pill_project_ui/src/textures.rs`                                                      |
+| Draw data, `UiFrameSlot`                     | `modules/rendering/pill_ui_frame/src/` (`slot.rs` holds the slot and the resend request)          |
+| `Theme`, `.theme` files, fonts               | `modules/ui/pill_ui_theme/src/`                                                                   |
+| Theme → egui style, `ChunkyButton`           | `modules/ui/pill_ui_kit/src/`                                                                     |
+| Slot → `RenderFrame.ui` (GPU renderer)       | `modules/extensions/rendering/pill_renderer/modules/runtime/src/frame.rs`                         |
+| Slot → `RenderFrame.ui` (software renderer)  | `modules/extensions/rendering/pill_software_renderer/modules/runtime/core/src/frame.rs`           |
+| The GPU renderer's UI painter                | `modules/extensions/rendering/pill_renderer/modules/runtime/src/ui/renderer.rs`                   |
+| The software renderer's UI painter           | `modules/extensions/rendering/pill_software_renderer/modules/runtime/core/src/ui.rs`              |
+| The editor's model, boundary, session        | `modules/editor/pill_editor_core/src/` (`boundary.rs`, `session.rs`)                              |
+| The editor's shell module and its tabs       | `modules/editor/pill_editor_shell/src/shell/`                                                     |
+| The editor's overlay and child windows       | `modules/editor/pill_editor/src/overlay.rs`, `runner/windows.rs`                                  |
+| A working example                            | `examples/pills/pills_rust/src/ui.rs`, `camera.rs`, `game.rs`, `res/ui/accent.theme`              |
 | A UI without egui                            | `modules/extensions/rendering/pill_software_renderer/examples/embedded_device_display/src/lib.rs` |
 
 ## Where to read next

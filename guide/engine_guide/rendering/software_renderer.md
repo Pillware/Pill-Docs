@@ -20,7 +20,7 @@ This page assumes you have read [How each update is drawn](frame_drawing.md). It
   5. clear, then run the chain
         │   geometry pass ──────── every instance, rasterized and depth-tested
         │   fullscreen pass ────── its shader once per pixel, if it has generated code
-        │   sky pass ────────── per pixel, or a clear colour, as the config allows
+        │   sky pass ───────────── the background colour: no panorama is drawn yet
   6. the UI, then debug lines and labels
         │
         ▼
@@ -40,6 +40,10 @@ The software renderer implements the same renderer contract as the GPU renderer 
 
 In a window it serves a second purpose: it shows what the embedded device will draw, at the embedded device's resolution, without flashing an embedded device.
 
+::: warning A sky or a post-processing profile changes nothing here
+The software renderer puts neither the scene's `SkyComponent` nor its `PostProcessingComponent` into the render frame, and the host does not warn about either, because both renderers report the same component list (see [What warns about components the renderer ignores?](renderers_split.md#what-warns-about-components-the-renderer-ignores)). The `FogComponent` does apply, with its fixed `color`.
+:::
+
 ## How does it draw a triangle?
 
 Every geometry pass draws every instance of the render frame. There is no batching and no sort key: the depth buffer decides what is visible, so the order instances arrive in does not change the picture.
@@ -53,9 +57,11 @@ For each instance, the rasterizer:
 5. **tests and writes depth** in a 16-bit depth buffer, stepping depth along the run as a fixed-point integer;
 6. **writes the colour** as packed RGB565.
 
-**Why this much care?** On a core without a floating point unit, every float operation is a library call of about 340 ns. The pixel loop of an untextured triangle therefore does no floating point work at all, and depth is stepped as an integer.
+::: details Why this much care?
+On a core without a floating point unit, every float operation is a library call of about 340 ns. The pixel loop of an untextured triangle therefore does no floating point work at all, and depth is stepped as an integer.
+:::
 
-**Lighting** uses the same light block as the GPU renderer: every directional light the scene declares, plus the summed ambient term. The flat shading method shades each triangle once, from its face normal, with Lambert lighting and no specular highlight. The face is shaded from the side the camera sees, so a mesh whose winding points inward still draws lit.
+**Lighting** uses the same light block as the GPU renderer: up to four directional lights, plus the summed ambient term. **Fog** uses the fog's own `color`, because this renderer has no sky to take a horizon colour from. The flat shading method shades each triangle once, from its face normal, with Lambert lighting and no specular highlight. The face is shaded from the side the camera sees, so a mesh whose winding points inward still draws lit.
 
 ## What are shading methods?
 
@@ -119,7 +125,7 @@ modules:
       interpreter: true
 ```
 
-That turns on the renderer's `interpreter` cargo feature, which links the `pill_dev_interpreter` crate.
+That turns on the renderer's `interpreter` cargo feature, which links the `pill_dev_interpreter` crate. The crate embeds the cooked WGSL of the four stages it compares, so building it also runs the shader cook: `slangc` has to be on your `PATH` ([How are shaders compiled?](../../user_guide/rendering/rendering.md#how-are-shaders-compiled)).
 
 ### Why is the software renderer's folder made of several crates?
 
@@ -160,11 +166,11 @@ The cache is keyed by asset key, which includes the asset's generation, so a slo
 
 Yes, within what the software renderer config allows. The software renderer installs no pipeline of its own. It draws whatever chain the project selected, or the built-in chain when the project selected nothing: one geometry pass that draws every instance through its own material.
 
-| Pass kind    | What the software renderer does                                                                                                                                                                         |
-| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `Geometry`   | rasterizes every instance into the pass's target, with the pass's cull and depth settings. A scaled geometry pass is refused, because it could not share the depth buffer.                              |
-| `Fullscreen` | runs the pass's shader once per pixel of its target, if the shader has generated code. Any other fullscreen pass is reported once and skipped, so post-processing shaders such as bloom do not run yet. |
-| `Sky`        | draws the sky per pixel where the config's `sky` allows it; otherwise wipes the target to a clear colour (`sky_to_clear_colour`).                                                                       |
+| Pass kind    | What the software renderer does                                                                                                                                                                                                                                            |
+| ------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Geometry`   | rasterizes every instance into the pass's target, with the pass's cull and depth settings. A scaled geometry pass is refused, because it could not share the depth buffer.                                                                                                 |
+| `Fullscreen` | runs the pass's shader once per pixel of its target, if the shader has generated code. Any other fullscreen pass is reported once and skipped, so post-processing shaders such as bloom do not run yet.                                                                    |
+| `Sky`        | wipes the target to the frame's background colour (`sky_to_clear_colour`), unless the config's `sky` is `per_pixel` and its `pass_kinds` include `Sky`. Then it runs like a fullscreen pass, but no sky shader has generated code yet, so it is reported once and skipped. |
 
 **Offscreen targets** hold `RGBA8` or `RGBA16F` pixels, sized from the display and the scale of the pass that names them, in the format the config allows. A config with no offscreen memory allocates none, and the pass that wanted one is reported once instead of failing the update.
 
@@ -174,7 +180,11 @@ Through `PillRenderer::display_frame`, which returns the finished pixels: packed
 
 **In a window**, the player's display blit widens each pixel to 32-bit colour and stretches the picture over the window, so a 240x240 frame appears as a sharp enlargement. It calls Windows' GDI `StretchDIBits` directly rather than through a crate.
 
-**Why no graphics crate for the blit?** A windowing or graphics crate added to a renderer, or anywhere in the host's dependency graph, changes the dependencies every module build resolves. The engine's shared DLLs would then differ between the host and the modules, and a module could no longer load. On a platform with no blit, the frames are still drawn and logged, but the window stays blank.
+On a platform with no blit, the frames are still drawn and logged, but the window stays blank.
+
+::: details Why no graphics crate for the blit?
+A windowing or graphics crate added to a renderer, or anywhere in the host's dependency graph, changes the dependencies every module build resolves. The engine's shared DLLs would then differ between the host and the modules, and a module could no longer load.
+:::
 
 **In the browser**, `pill_web` widens each pixel to RGBA bytes and draws them into a canvas at the display's size, which it then stretches over the page's canvas without smoothing. It logs `[web] showing the renderer's frames on the canvas` once, at the first frame, and `[web] the renderer's frames cannot be shown on the canvas` once instead when the blit cannot be made, such as when another kind of context already holds the canvas.
 
@@ -265,7 +275,7 @@ Memory budgets are measured, not guessed. A budget stays unset until an embedded
 
 The capability check compares what a project draws with a build target's software renderer config, before the build compiles anything. For each thing the config cannot draw, it either takes a fallback with a warning or stops the build.
 
-**Why check at build time?** An embedded device has no build log to read. A material it cannot draw would otherwise show up only as a wrong picture on a small screen. Checking at build time turns that into a report in the console where the build was started.
+It runs at build time because an embedded device has no build log to read. A material it cannot draw would otherwise show up only as a wrong picture on a small screen. Checking at build time turns that into a report in the console where the build was started.
 
 The check is a command, `pill_shader_check`, from the software renderer's `shader_translator` crate. `pill.py build` runs it for every build with an embedded device config. It:
 
@@ -293,7 +303,7 @@ A **fallback** is a fixed substitute for something the config cannot draw. Some 
 
 The command exits with 0 when everything draws as written or degraded, 1 when the build target refuses something, and 2 when the check could not run, for example because the build target does not exist or a file does not read. The build stops on 1 and on 2, because a check that could not run is not a pass.
 
-The check writes its decisions to `resolved_plan.json`: the **resolved plan**. It records each material's shading method, what each pass does and how each texture is stored. The bundle generator embeds the plan, uses it to choose which of the project's own shaders are compiled into the image as code, and hands it to the software renderer when the renderer attaches. The renderer draws each material at the shading method the plan names, so the picture matches what the check reported.
+The check writes its decisions to `resolved_plan.json`: the **resolved plan**. It records each material's shading method, what each pass does and how each texture is stored. The bundle generator embeds the plan, uses it to choose which of the project's own shaders are compiled into the image as code, and hands it to the software renderer when the renderer attaches. Today the check sends every project shader to `project_shader_to_default`, so the plan keeps none and no project shader is compiled in. The renderer draws each material at the shading method the plan names, so the picture matches what the check reported.
 
 You can run the check on its own, from the repository root:
 

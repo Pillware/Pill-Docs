@@ -23,11 +23,11 @@ This page is the reference for those two assets. It explains the three kinds of 
 
 The three kinds of pass:
 
-| Kind          | What it draws                                                                                                       |
-| ------------- | ------------------------------------------------------------------------------------------------------------------- |
-| `Geometry`    | the scene's meshes, one instanced batch for each shader, material and mesh                                          |
-| `Fullscreen`  | one fullscreen triangle, which is the shape a post-processing step takes                                            |
-| `Sky`         | one fullscreen triangle at the far plane, tested against the depth the geometry passes wrote, so it shows only where no mesh was drawn |
+| Kind         | What it draws                                                                                                                          |
+| ------------ | -------------------------------------------------------------------------------------------------------------------------------------- |
+| `Geometry`   | the scene's meshes, one instanced batch for each shader, material and mesh                                                             |
+| `Fullscreen` | one fullscreen triangle, which is the shape a post-processing step takes                                                               |
+| `Sky`        | one fullscreen triangle at the far plane, tested against the depth the geometry passes wrote, so it shows only where no mesh was drawn |
 
 ## Why is the chain an asset?
 
@@ -50,10 +50,10 @@ When the project selects nothing, the chain is the **built-in chain**: one geome
 
 Two fields say it: `settings.target` is where the pass writes, and `settings.extra_targets` holds any further pictures the same draw writes.
 
-| Target                   | Means                                                                                          |
-| ------------------------ | ---------------------------------------------------------------------------------------------- |
-| `Surface`                | the window, canvas or display's image. No pass can sample it, so only the last pass may write it |
-| `Offscreen("hdr")`       | a named colour target that later passes of the same chain can read                             |
+| Target             | Means                                                                                            |
+| ------------------ | ------------------------------------------------------------------------------------------------ |
+| `Surface`          | the window, canvas or display's image. No pass can sample it, so only the last pass may write it |
+| `Offscreen("hdr")` | a named colour target that later passes of the same chain can read                               |
 
 **Offscreen targets belong to the chain, not to one pass.** A pass names one by writing to it; the first pass that names it decides its size, and any later pass reads it by name.
 
@@ -64,7 +64,9 @@ Two fields say it: `settings.target` is where the pass writes, and `settings.ext
 
 **The surface belongs to the last pass.** A chain whose surface pass is not the single last pass is reported once, because everything written to the surface earlier is overwritten.
 
-**A chain file from an older engine version is migrated once.** A project's chain that already draws the PBR opaque pass but holds no sky pass gets one added at project load, so a scene that showed a sky keeps showing one; the pass itself is the marker, so the migration never runs twice on the same file.
+::: details What happens to a chain file written before the sky pass existed?
+It is migrated once, at project load. A project's chain that already draws the PBR opaque pass but holds no sky pass gets one added, so a scene that showed a sky keeps showing one. The added pass is itself the marker, so the migration never runs twice on the same file.
+:::
 
 ## How does a pass name a picture an earlier pass wrote?
 
@@ -81,8 +83,8 @@ let composite = assets.add(
 );
 ```
 
-- **A target name no earlier pass writes stops the pass from being drawn.** The log names both the pass and the target, rather than drawing a flat frame.
-- **`inputs` beats `textures`.** A slot named in both takes the input, because the frame an earlier pass produced is usually what the pass wants; `textures` is for a picture from the asset store that no pass wrote.
+- **A target name no earlier pass writes stops the pass from being drawn.** The log names both the pass and the target, rather than drawing a flat picture.
+- **`inputs` beats `textures`.** A slot named in both takes the input, because the picture an earlier pass produced is usually what the pass wants; `textures` is for a picture from the asset store that no pass wrote.
 - **Every texture slot the shader declares needs a source.** A colour slot that neither map fills gets the renderer's default texture for its type; a depth slot has no default, so the pass has to name one.
 
 ## How does a pass get its shader and values?
@@ -91,24 +93,24 @@ A pass carries the same three things a material does: a shader, its parameters, 
 
 - **The shader decides the layout.** Parameters pack into 16-byte slots in the order the shader declares them, and textures bind at the slots their `.hlsl.meta` names. A pass that names no shader is legal only for `Geometry`, where each instance draws through its own material's pipeline.
 - **An unset slot packs as zero.** The pass is still drawn and the report says which slot was left unset, so a forgotten value shows up as a wrong picture rather than a silent default.
-- **A geometry pass that names a shader draws only that shader's instances.** Each run still binds its own material's parameters and textures, and the pass's pipeline decides the target formats, depth writing and culling.
+- **A geometry pass that names a shader draws only that shader's instances.** Each run still binds its own material's parameters and textures, and the pass's pipeline decides the target formats, depth writing and culling. Instances whose shader no pass names can end up drawn by nothing: [Which instances does a geometry pass draw?](renderer.md#which-instances-does-a-geometry-pass-draw) explains when.
 - **A matched post-processing material replaces the parameters.** A fullscreen pass whose shader matches a material in the scene's profile binds that material's parameters instead of its own, and keeps its own texture group.
 
 `MaterialParameter` is the value type for one slot: `Scalar(f32)`, `Bool(bool)` or `Color([f32; 3])`.
 
 ## What does each setting change?
 
-| Setting         | Default            | What it controls                                                                        |
-| --------------- | ------------------ | --------------------------------------------------------------------------------------- |
-| `kind`          | `Geometry`         | what the pass draws: meshes, one fullscreen triangle, or the sky                          |
-| `target`        | `Surface`          | the picture the pass writes                                                              |
-| `extra_targets` | empty              | further pictures the same draw writes, in `SV_TARGET1` order                              |
-| `target_scale`  | `1`                | how much smaller than the surface the pass's targets are; fullscreen passes only          |
-| `blend`         | `false`            | whether the output blends over what the target already holds instead of replacing it      |
-| `depth_write`   | `true`             | whether the pass writes depth; a translucent pass reads depth without writing it          |
-| `cull`          | `Back`             | which faces are dropped: `Back`, `Front`, or `None`                                       |
-| `order`         | `0`                | where the pass sorts inside the chain; a stable sort keeps the pipeline's order on a tie   |
-| `enabled`       | `true`             | whether the pass runs at all                                                              |
+| Setting         | Default    | What it controls                                                                         |
+| --------------- | ---------- | ---------------------------------------------------------------------------------------- |
+| `kind`          | `Geometry` | what the pass draws: meshes, one fullscreen triangle, or the sky                         |
+| `target`        | `Surface`  | the picture the pass writes                                                              |
+| `extra_targets` | empty      | further pictures the same draw writes, in `SV_TARGET1` order                             |
+| `target_scale`  | `1`        | how much smaller than the surface the pass's targets are; fullscreen passes only         |
+| `blend`         | `false`    | whether the output blends over what the target already holds instead of replacing it     |
+| `depth_write`   | `true`     | whether the pass writes depth; a translucent pass reads depth without writing it         |
+| `cull`          | `Back`     | which faces are dropped: `Back`, `Front`, or `None`                                      |
+| `order`         | `0`        | where the pass sorts inside the chain; a stable sort keeps the pipeline's order on a tie |
+| `enabled`       | `true`     | whether the pass runs at all                                                             |
 
 ## How is a pass written as a file?
 
@@ -153,7 +155,7 @@ asset:
 - **A reference is a guid.** Both the short form (`guid: 934c3ab5...`) and the map form with a `path` hint load, the same rule scenes follow; [How are asset references saved in scenes?](../concepts/assets.md#how-are-asset-references-saved-in-scenes) explains why a guid is the identity.
 - **`enabled` defaults to on.** Leaving it out runs the pass, so a chain writes a switch only to turn one off.
 - **The key order is not a rule.** Pill sorts the keys when it writes a file; a person may write them in any order.
-- **An older file still loads.** A file whose `asset_type` still names the crate's former name (`pill_master_renderer::RenderPass`) loads as the same type, because the type declares its former names.
+- **An older file still loads.** A file whose `asset_type` still names the crate's former name loads as the same type, because the type declares its former names.
 - **No chain ships in the engine's own `res`.** The built-in chain, the PBR pipeline and its passes are built in code by `pill_rendering_shaders::pipelines`. Files to copy are in the projects: `examples/cube/cube_rust/res/ht.render_pass`, and `devops/tests/projects/native/res/` holds a pipeline and two passes.
 
 ## How is a pass built in code?
@@ -179,13 +181,13 @@ The user guide builds a whole chain this way and hands it to the `RenderingManag
 
 A pass that cannot work is skipped, and the log names it once with `pass not drawn; the chain runs without it`. Each reason has one author rule behind it:
 
-| The pass is refused because                                   | Write instead                                                     |
-| ------------------------------------------------------------- | ----------------------------------------------------------------- |
-| it is a geometry or sky pass with a `target_scale` above 1     | a fullscreen pass for the scaled step, and a fullsize pass for meshes |
-| it is a geometry pass with no shader that writes offscreen     | a shader, or `Surface` as its target                               |
-| it is a fullscreen pass with no shader                         | a shader; only a geometry pass may draw through materials          |
-| it reads a target no earlier pass declared                     | name the target exactly as the writing pass does, and place the writer earlier |
-| its shader is not loaded, or did not build                     | fix the `.hlsl` or its `.meta`; the shader log says which          |
+| The pass is refused because                                | Write instead                                                                  |
+| ---------------------------------------------------------- | ------------------------------------------------------------------------------ |
+| it is a geometry or sky pass with a `target_scale` above 1 | a fullscreen pass for the scaled step, and a fullsize pass for meshes          |
+| it is a geometry pass with no shader that writes offscreen | a shader, or `Surface` as its target                                           |
+| it is a fullscreen pass with no shader                     | a shader; only a geometry pass may draw through materials                      |
+| it reads a target no earlier pass declared                 | name the target exactly as the writing pass does, and place the writer earlier |
+| its shader is not loaded, or did not build                 | fix the `.hlsl` or its `.meta`; the shader log says which                      |
 
 A pass that is switched off is not refused: it is skipped before any of this, and nothing is reported.
 
@@ -194,19 +196,19 @@ A pass that is switched off is not refused: it is skipped before any of this, an
 - **Only one pass writes the surface, and it must be last.** Earlier surface writes are overwritten, so a chain that does otherwise is reported once.
 - **The surface cannot be sampled.** A pass cannot read what another pass wrote straight to the window; hand the picture through an offscreen target instead.
 - **An empty chain clears the picture and draws nothing.** A pipeline whose every pass is switched off still clears the surface, because a window image that nobody cleared holds whatever the memory did.
-- **The software renderer runs the chain too, but can draw less of it.** Which parts it supports is in [Surfaces and overlays](surfaces_and_overlays.md#which-of-this-does-the-software-renderer-draw).
+- **The software renderer runs the chain too, but can draw less of it.** It skips a fullscreen pass whose shader has no generated code, so the post-processing passes do not run there yet; [The software renderer](software_renderer.md#can-it-run-a-pass-chain) lists what each kind of pass does.
 
 ## Where is this in the code?
 
-| What                                                              | Where                                                                                   |
-| ----------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
-| `RenderPass`, its file document and builder                       | `pill_rendering_core/modules/runtime/data/src/assets/render_pass.rs`                     |
-| `RenderingPipeline`, `PipelinePass` and its file document         | `pill_rendering_core/modules/runtime/data/src/assets/rendering_pipeline.rs`              |
-| `RenderingManager`: `set_pipeline`, `clear`, the append pipeline  | `pill_rendering_core/modules/runtime/data/src/rendering_manager.rs`                      |
-| `PassKind`, `PassTarget`, `PassSettings`, `MaterialParameter`, `DEPTH_INPUT` | `pill_renderer_api/src/frame.rs`                                             |
-| Resolving a pipeline into `ResolvedPass` values                   | `pill_rendering_core/modules/runtime/core/src/frame.rs` (`update_frame`)                  |
-| `GpuChain`: building and refusing pass objects                    | `pill_renderer/modules/runtime/src/chain.rs`                                             |
-| The built-in chain, the PBR pipeline and its passes               | `pill_rendering_core/modules/runtime/shaders/src/pipelines/`                              |
+| What                                                                         | Where                                                                       |
+| ---------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
+| `RenderPass`, its file document and builder                                  | `pill_rendering_core/modules/runtime/data/src/assets/render_pass.rs`        |
+| `RenderingPipeline`, `PipelinePass` and its file document                    | `pill_rendering_core/modules/runtime/data/src/assets/rendering_pipeline.rs` |
+| `RenderingManager`: `set_pipeline`, `clear`, the append pipeline             | `pill_rendering_core/modules/runtime/data/src/rendering_manager.rs`         |
+| `PassKind`, `PassTarget`, `PassSettings`, `MaterialParameter`, `DEPTH_INPUT` | `pill_renderer_api/src/frame.rs`                                            |
+| Resolving a pipeline into `ResolvedPass` values                              | `pill_rendering_core/modules/runtime/core/src/frame.rs` (`update_frame`)    |
+| `GpuChain`: building and refusing pass objects                               | `pill_renderer/modules/runtime/src/chain.rs`                                |
+| The built-in chain, the PBR pipeline and its passes                          | `pill_rendering_core/modules/runtime/shaders/src/pipelines/`                |
 
 ## Where to read next
 
